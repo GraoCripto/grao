@@ -25,10 +25,11 @@ let registro = null, arvore = null, rede = null, pedido = null;
 function status(id, texto, tipo = '') { const e = $(id); e.textContent = texto; e.className = 'status ' + tipo; }
 
 /** Lê o contrato por uma RPC pública (não precisa de carteira nem do servidor do Grão). */
-async function ler(funcao, args = []) {
-  const r = await fetch(rede.rpc, {
+async function ler(funcao, args = []) { return lerEm(rede.rpc, registro.contrato, funcao, args); }
+async function lerEm(rpc, contrato, funcao, args = []) {
+  const r = await fetch(rpc, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: registro.contrato, data: encodeFunctionData({ abi, functionName: funcao, args }) }, 'latest'] }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: contrato, data: encodeFunctionData({ abi, functionName: funcao, args }) }, 'latest'] }),
   }).then((x) => x.json());
   if (r.error) throw new Error(r.error.message);
   return decodeFunctionResult({ abi, functionName: funcao, data: r.result });
@@ -121,3 +122,23 @@ $('sacar').onclick = async () => {
     status('s-saque', e.code === 4001 ? 'Cancelado na carteira.' : 'Não deu certo: ' + (e.shortMessage || e.message), 'erro');
   } finally { b.disabled = false; }
 };
+
+// Cópia de reserva (GitHub Pages, fora da VPS): os arquivos de todos os registros ficam ao lado da página,
+// em registros/. Pergunta ao contrato qual está em vigor e carrega esse sozinha. No site normal não há
+// registros/indice.json e nada acontece. O arquivo não precisa ser confiável: carregar() refaz a raiz
+// pelos saldos e compara com a do contrato.
+(async () => {
+  let ind;
+  try { const r = await fetch('registros/indice.json', { cache: 'no-store' }); if (!r.ok) return; ind = await r.json(); } catch { return; }
+  const rd = REDES[ind.chainId];
+  if (!rd || !/^0x[0-9a-fA-F]{40}$/.test(String(ind.contrato))) return;
+  status('s-arquivo', 'Procurando no contrato qual registro está em vigor…');
+  try {
+    const [epoca] = await lerEm(rd.rpc, ind.contrato, 'registroEmVigor');
+    const url = new URL(`registros/${Number(epoca)}.json`, location.href).href;
+    const t = await fetch(url, { cache: 'no-store' });
+    if (!t.ok) throw new Error(`esta cópia ainda não tem o registro #${epoca}`);
+    $('url').value = url;
+    await carregar(await t.text(), 'cópia de reserva');
+  } catch (e) { status('s-arquivo', 'Não consegui carregar sozinho o registro em vigor (' + e.message + '). Escolha o arquivo guardado ou baixe de um endereço.', 'erro'); }
+})();

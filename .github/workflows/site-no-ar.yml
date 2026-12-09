@@ -1,0 +1,47 @@
+# Testa graocripto.com.br de fora da VPS (servidores do GitHub) a cada 5 minutos e avisa no celular
+# pelo ntfy quando o site cai e quando volta. Os alertas que rodam na própria VPS não avisam quando a
+# VPS inteira cai (09/12/2026: a HostGator ficou 1h08 fora e ninguém soube na hora).
+# O GitHub pode atrasar execuções agendadas alguns minutos; "Run workflow" roda na hora.
+name: Site no ar
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: site-no-ar
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # nome do tópico do ntfy: guardado como segredo do repositório (Settings → Secrets → Actions), nunca no código
+      TOPICO: ${{ secrets.NTFY_TOPICO }}
+      SITE: https://graocripto.com.br
+    steps:
+      - name: Testar o site e avisar
+        run: |
+          if [ -z "$TOPICO" ]; then echo '::error::falta o segredo NTFY_TOPICO'; exit 1; fi
+          no_ar() {
+            local c
+            c=$(curl -s -o /tmp/estado -m 20 -w '%{http_code}' "$SITE/api/estado") || true
+            [ "$c" = 200 ] && grep -q '"minuto"' /tmp/estado
+          }
+          fora=1
+          for i in 1 2 3; do if no_ar; then fora=0; break; fi; sleep 20; done
+          # memória entre execuções: a última mensagem do próprio tópico (o ntfy.sh guarda 12 h)
+          ultima=$(curl -s -m 20 "https://ntfy.sh/$TOPICO/json?poll=1&since=12h" | jq -rs 'map(select(.event=="message")) | last // {} | "\(.time // 0) \((.tags // []) | join(","))"')
+          quando=${ultima%% *}; marca=${ultima#* }
+          agora=$(date +%s)
+          envia() { curl -s -m 20 -H "Title: $1" -H "Tags: $2" -H "Priority: $3" -d "$4" "https://ntfy.sh/$TOPICO" >/dev/null; }
+          if [ $fora = 1 ]; then
+            # avisa na primeira vez e repete a cada 30 min enquanto estiver fora
+            if [ "$marca" != "rotating_light" ] || [ $((agora - quando)) -gt 1800 ]; then
+              envia "Grão fora do ar" "rotating_light" "urgent" "graocripto.com.br não responde (testado de fora da VPS, 3 vezes). O GRAO de todos está seguro no contrato. Saque de emergência: https://graocripto.github.io/grao/"
+              echo "FORA: aviso enviado"
+            else echo "FORA: já avisado há menos de 30 min"; fi
+          else
+            if [ "$marca" = "rotating_light" ]; then
+              envia "Grão voltou" "white_check_mark" "default" "graocripto.com.br voltou a responder."
+              echo "VOLTOU: aviso enviado"
+            else echo "no ar"; fi
+          fi
