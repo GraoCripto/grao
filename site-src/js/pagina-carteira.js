@@ -1,6 +1,7 @@
 import { createPublicClient, custom, http, parseAbi, encodeFunctionData } from 'viem';
 import { $, pedir, estado, ehEndereco, formatarGrao, inteiro, exploradorTx, curto, t, LOCALE, EN, erroTxt } from './util.js';
-import { contaSalva, ehIdentidadeLocal, assinarVinculo } from './identidade.js';
+import { contaSalva, ehIdentidadeLocal, assinarVinculo, enderecoLocal } from './identidade.js';
+import { iniciarCarteiraNavegador, atualizarSaldo } from './carteira-navegador.js';
 
 // número grande com as casas decimais menores: 596.626<small>,8192</small>
 function grao4(id, wei) {
@@ -49,7 +50,8 @@ async function consultar() {
   let acumulado = BigInt(r.noDestinoAcumulado);
   if (r.destino === r.conta && BigInt(r.minerado) > acumulado) acumulado = BigInt(r.minerado);
   let sacado = null;
-  if (e.contrato && RPC_PUBLICA[e.chainId]) {
+  if (e.contrato) sacado = await pedir(`/api/saldo/${r.destino}`).then((s) => BigInt(s.sacado)).catch(() => null);
+  if (sacado === null && e.contrato && RPC_PUBLICA[e.chainId]) {
     try {
       const leitor = createPublicClient({ transport: http(RPC_PUBLICA[e.chainId]) });
       sacado = await leitor.readContract({ address: e.contrato, abi, functionName: 'sacado', args: [r.destino] });
@@ -59,6 +61,7 @@ async function consultar() {
   grao4('c-pendente', pendente);
   grao4('c-disponivel', sacado === null ? confirmado : confirmado > sacado ? confirmado - sacado : 0n);
   grao4('c-sacado', sacado);
+  atual.disponivel = sacado === null ? null : confirmado > sacado ? confirmado - sacado : 0n;
   // quando o pendente libera: cada registro que espera libera a diferença para o anterior
   const lib = (r.liberacoes || []).map((x) => ({ ...x, total: BigInt(x.total) }));
   let antes = confirmado, prox = null;
@@ -77,10 +80,51 @@ async function consultar() {
   $('c-destino-texto').textContent = ligado
     ? t(`Esta identidade está ligada à carteira ${r.destino}. O saque vai para ela.`, `This identity is linked to wallet ${r.destino}. Withdrawals go there.`)
     : local
-      ? t('Primeiro ligue esta identidade temporária à sua carteira (acima). Depois o saque fica disponível aqui.', 'First link this temporary identity to your wallet (above). Then withdrawal becomes available here.')
+      ? t(`O saque vai para a carteira deste navegador (${r.conta}). Se preferir receber na MetaMask, ligue a ela (acima).`, `Withdrawals go to this browser's wallet (${r.conta}). If you prefer to receive in MetaMask, link it (above).`)
       : t(`O saque vai para ${r.destino}.`, `Withdrawals go to ${r.destino}.`);
+  await verSaqueGratis();
   if (carteira) await verSaque();
 }
+
+// ---- saque sem taxa: o Grão paga (servidor/src/patrocinio.js); o GRAO vai sempre para o destino
+async function verSaqueGratis() {
+  const b = $('c-sacar-gratis');
+  b.classList.add('oculto');
+  if (!atual || !atual.estado.contrato || !atual.disponivel || atual.disponivel <= 0n) return;
+  const tx = await pedir(`/api/taxas?conta=${atual.destino}`).catch(() => null);
+  if (!tx || !tx.ativo) return;
+  if (tx.saquesHoje >= tx.saquesPorDia) {
+    $('c-saque-status').textContent = t(`Você já usou os ${tx.saquesPorDia} saques sem taxa de hoje. Amanhã libera de novo, ou saque pela sua carteira pagando a taxa.`, `You already used today's ${tx.saquesPorDia} fee-free withdrawals. It resets tomorrow, or withdraw with your wallet paying the fee.`);
+    return;
+  }
+  b.textContent = t(`Sacar ${formatarGrao(atual.disponivel, 4)} GRAO sem taxa`, `Withdraw ${formatarGrao(atual.disponivel, 4)} GRAO without fee`);
+  b.classList.remove('oculto');
+}
+
+$('c-sacar-gratis').onclick = async () => {
+  const st = $('c-saque-status');
+  const b = $('c-sacar-gratis');
+  b.disabled = true;
+  try {
+    st.textContent = t('Enviando o saque (o Grão paga a taxa)…', 'Sending the withdrawal (Grão pays the fee)…');
+    const r = await pedir('/api/sacar-sem-taxa', { conta: atual.destino });
+    let fim = null;
+    for (let i = 0; i < 60 && fim === null; i++) {
+      const s = await pedir(`/api/taxas/tx/${r.tx}`).catch(() => null);
+      if (s && s.estado !== 'enviada') fim = s.estado === 'ok';
+      else await new Promise((ok) => setTimeout(ok, 2000));
+    }
+    await consultar().catch(() => {});
+    st.textContent = fim === true ? t(`Saque feito! ${formatarGrao(r.valor, 4)} GRAO foram para ${atual.destino}.`, `Withdrawal done! ${formatarGrao(r.valor, 4)} GRAO went to ${atual.destino}.`)
+      : fim === false ? t('A rede recusou o saque (normalmente porque saiu um registro novo nessa hora). Clique em Consultar e tente de novo.', 'The network rejected the withdrawal (usually because a new registration came out at that moment). Click Look up and try again.')
+      : t('O saque foi enviado, mas a confirmação está demorando. Confira daqui a pouco clicando em Consultar.', 'The withdrawal was sent, but the confirmation is taking a while. Check again in a moment by clicking Look up.');
+    const url = exploradorTx(atual.estado.chainId, r.tx);
+    if (url) { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; a.textContent = t('Ver na rede', 'View on chain'); st.append(' ', a); }
+    atualizarSaldo();
+  } catch (e) {
+    st.textContent = t('Saque sem taxa não realizado: ', 'Fee-free withdrawal failed: ') + erroTxt(e.message);
+  } finally { b.disabled = false; }
+};
 
 $('c-consultar').onclick = () => consultar().catch((e) => alert(e.message));
 $('c-endereco').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('c-consultar').click(); });
@@ -220,5 +264,13 @@ $('c-adicionar').onclick = async () => {
   await window.ethereum.request({ method: 'wallet_watchAsset', params: { type: 'ERC20', options: { address: e.contrato, symbol: 'GRAO', decimals: 18 } } }).catch(() => {});
 };
 
-const salva = contaSalva();
-if (salva) { $('c-endereco').value = salva; consultar().catch(() => {}); }
+iniciarCarteiraNavegador({
+  quandoMudar: (end) => {
+    if (!end) return;
+    $('c-endereco').value = end.toLowerCase();
+    consultar().catch(() => {});
+  },
+});
+
+const salva = contaSalva() || enderecoLocal();
+if (salva) { $('c-endereco').value = salva.toLowerCase(); consultar().catch(() => {}); }

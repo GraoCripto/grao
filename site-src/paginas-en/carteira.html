@@ -1,12 +1,101 @@
 titulo: My wallet — GRAO
-descricao: See how much GRAO you mined, link your mining to a wallet and withdraw to MetaMask.
+descricao: See how much GRAO you mined, withdraw without fees and get a GRAO wallet in your browser, nothing to install.
 scripts: pagina-carteira
 ---
 <h1>My wallet</h1>
 <p class="lead">The GRAO you mine piles up here. From time to time (currently every 4 hours), everyone's total is registered in the contract. Each registration confirms <strong>500 blocks (8 hours and 20 minutes)</strong> later, and from then on you can withdraw to your wallet whenever you want. Until it confirms, the GRAO shows as <strong>pending</strong>.</p>
 
+<div class="cartao cw" id="cw" style="margin-top:20px">
+  <div id="cw-nova" class="oculto">
+    <h3>GRAO wallet in this browser</h3>
+    <p class="suave">No MetaMask? Create a wallet right here, nothing to install. It receives what you mine, and <strong>withdrawing and sending GRAO is fee-free</strong>: Grão pays the few cents of ETH the network charges.</p>
+    <p class="suave">The key stays <strong>only in this browser</strong>. The website never sees the key or the 12 words.</p>
+    <div class="botoes"><button class="botao" id="cw-criar">Create wallet</button><button class="botao secundario" id="cw-abrir-recuperar">I already have the 12 words</button></div>
+    <div id="cw-recuperar" class="oculto" style="margin-top:12px">
+      <label for="cw-frase">The 12 words (or the secret key starting with 0x)</label>
+      <textarea id="cw-frase" rows="3" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="botoes"><button class="botao" id="cw-recuperar-botao">Restore wallet</button></div>
+    </div>
+    <p id="cw-nova-status" class="suave"></p>
+  </div>
+
+  <div id="cw-trancada" class="oculto">
+    <h3>This browser's wallet (locked)</h3>
+    <p class="suave" id="cw-trancada-end" style="overflow-wrap:anywhere"></p>
+    <label for="cw-senha-entrar">Wallet password</label>
+    <input type="password" id="cw-senha-entrar" autocomplete="current-password">
+    <div class="botoes"><button class="botao" id="cw-destrancar">Open wallet</button></div>
+    <p id="cw-trancada-status" class="suave"></p>
+  </div>
+
+  <div id="cw-aberta" class="oculto">
+    <div class="cw-topo">
+      <div>
+        <h3>This browser's wallet</h3>
+        <div class="cw-endereco"><code id="cw-endereco"></code> <button class="botao secundario pequeno" id="cw-copiar">Copy</button></div>
+      </div>
+      <div class="cw-saldo"><div class="cw-saldo-valor" id="cw-grao">—</div><div class="suave">GRAO in the wallet</div></div>
+    </div>
+    <div class="aviso-copia oculto" id="cw-aviso-copia">
+      <strong>Save your backup.</strong> If this browser is cleared or the device breaks, only the backup brings your GRAO back.
+      <button class="botao pequeno" id="cw-ir-copia">Show the 12 words</button>
+    </div>
+    <div class="botoes cw-acoes">
+      <button class="botao" data-painel="cw-enviar">Send</button>
+      <button class="botao secundario" data-painel="cw-receber">Receive</button>
+      <button class="botao secundario" data-painel="cw-copia">Backup</button>
+      <button class="botao secundario" data-painel="cw-senha">Password</button>
+      <button class="botao secundario" data-painel="cw-mais">More</button>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-enviar">
+      <label for="cw-para">To (address on the Base network, starts with 0x)</label>
+      <input type="text" id="cw-para" placeholder="0x..." autocomplete="off" spellcheck="false">
+      <label for="cw-valor">How many GRAO</label>
+      <div class="cw-linha"><input type="text" id="cw-valor" inputmode="decimal" placeholder="0" autocomplete="off"><button class="botao secundario pequeno" id="cw-tudo">All</button></div>
+      <p class="suave">Fee-free: Grão pays the network. Up to <span id="cw-limite">5</span> free sends per day. Only send to a real wallet, never to an exchange deposit address (Binance, Coinbase etc.): they do not recognize GRAO.</p>
+      <div class="botoes"><button class="botao" id="cw-enviar-botao">Send without fee</button></div>
+      <p id="cw-enviar-status" class="suave"></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-receber">
+      <p class="suave">To receive GRAO, share this address (Base network):</p>
+      <div class="cw-qr" id="cw-qr"></div>
+      <p><code id="cw-endereco-2" style="overflow-wrap:anywhere"></code></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-copia">
+      <p class="suave">Write them on paper, in order, and keep them somewhere safe. <strong>Never show them to anyone</strong> or type them into any website: whoever has the words has your GRAO. Grão will never ask for them.</p>
+      <label class="cw-check"><input type="checkbox" id="cw-sozinho"> Nobody is looking at my screen</label>
+      <div class="botoes"><button class="botao" id="cw-mostrar-copia" disabled>Show</button></div>
+      <div id="cw-copia-caixa" class="oculto">
+        <ol class="cw-palavras" id="cw-palavras"></ol>
+        <p class="suave oculto" id="cw-copia-chave-txt">This wallet came from the old temporary identity and has no 12 words. Its backup is this secret key (MetaMask can import it under "Import account"):</p>
+        <p><code id="cw-chave" class="oculto" style="overflow-wrap:anywhere"></code></p>
+        <div class="botoes"><button class="botao" id="cw-guardei">I wrote it down</button></div>
+      </div>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-senha">
+      <p class="suave" id="cw-senha-txt">With a password, the key is locked in this browser and only opens when you type the password. If you forget the password, only the 12 words restore the wallet.</p>
+      <label for="cw-senha-nova">New password (at least 6 characters)</label>
+      <input type="password" id="cw-senha-nova" autocomplete="new-password">
+      <div class="botoes"><button class="botao" id="cw-senha-botao">Set password</button><button class="botao secundario oculto" id="cw-senha-tirar">Remove password</button></div>
+      <p id="cw-senha-status" class="suave"></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-mais">
+      <p class="suave">To move this wallet to MetaMask (or another one), import the 12 words there: the same address shows up, with the same GRAO.</p>
+      <p class="suave">Removing the wallet from this browser deletes the key here. The GRAO stays at the address, but only comes back with the 12 words.</p>
+      <label class="cw-check"><input type="checkbox" id="cw-esquecer-ok"> I saved the 12 words and understand that without them I lose the GRAO</label>
+      <div class="botoes"><button class="botao perigo" id="cw-esquecer" disabled>Remove the wallet from this browser</button></div>
+    </div>
+    <p id="cw-status" class="suave"></p>
+  </div>
+</div>
+
 <div class="cartao" style="margin-top:20px">
-  <label for="c-endereco">Address that mined (your MetaMask or the browser's temporary identity)</label>
+  <label for="c-endereco">Address that mined (your MetaMask or this browser's wallet)</label>
   <input type="text" id="c-endereco" placeholder="0x..." autocomplete="off" spellcheck="false">
   <div class="botoes"><button class="botao secundario" id="c-consultar">Look up</button></div>
 </div>
@@ -21,8 +110,8 @@ scripts: pagina-carteira
   <p class="suave" id="c-epoca" style="margin-top:8px"></p>
 
   <div class="cartao oculto" style="margin-top:14px" id="c-vincular">
-    <h3>This address is the browser's temporary identity</h3>
-    <p class="suave">It is <strong>not a wallet</strong> (it is not your MetaMask). It was created when you clicked "Start without a wallet" and only exists in this browser. To withdraw, link it to your wallet: everything it mined, and everything it still mines, goes to that wallet.</p>
+    <h3>Send this GRAO to MetaMask (optional)</h3>
+    <p class="suave">This address is <strong>this browser's wallet</strong> (above): its GRAO can be withdrawn and sent right here, fee-free. If you prefer to receive it in MetaMask, link it there: everything it mined, and everything it still mines, goes there.</p>
     <p class="suave">Copy your MetaMask address (at the top, starts with 0x) and paste it below. The browser signs the request by itself, without asking MetaMask for anything.</p>
     <label for="c-destino">Your MetaMask address (will receive the GRAO)</label>
     <input type="text" id="c-destino" placeholder="0x..." autocomplete="off" spellcheck="false">
@@ -33,9 +122,10 @@ scripts: pagina-carteira
   <div class="cartao" style="margin-top:14px">
     <h3>Withdraw to your wallet</h3>
     <p class="suave" id="c-destino-texto" style="overflow-wrap:anywhere"></p>
-    <p class="suave">The withdrawal is made with your wallet (MetaMask or similar) and costs a few cents of network fee. There is no minimum amount.</p>
+    <p class="suave">The withdrawal always goes to the address that receives the GRAO. <strong>Fee-free</strong>: Grão pays the few cents of ETH the network charges (up to 6 free withdrawals per day). If you prefer, withdraw with your own wallet (MetaMask or similar), paying the fee. There is no minimum amount.</p>
     <div class="botoes">
       <button class="botao" id="c-conectar">Connect wallet</button>
+      <button class="botao oculto" id="c-sacar-gratis"></button>
       <button class="botao oculto" id="c-sacar">Withdraw</button>
       <button class="botao secundario oculto" id="c-adicionar">Show GRAO in wallet</button>
     </div>

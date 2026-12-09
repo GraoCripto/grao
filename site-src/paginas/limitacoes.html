@@ -48,5 +48,9 @@ scripts:
   <h3>8. O contrato guarda só o último hash</h3>
   <p class="suave">O hash de cada registro fica nos eventos da rede (que são permanentes); o contrato em si guarda só o último. Para conferir, os eventos bastam.</p>
 </div>
+<div class="cartao" style="margin-top:10px">
+  <h3>9. O desafio do minuto usa um segredo do servidor</h3>
+  <p class="suave">Até 09/12/2026, o desafio de cada minuto saía só de um segredo do servidor, então o servidor podia saber os desafios do futuro. Desde então, o desafio mistura o hash de um bloco da Base de uns 12 segundos antes do minuto começar: ninguém, nem o servidor, conhece o desafio antes de esse bloco existir. O segredo continua na conta (para nenhum minerador calcular o desafio antes do servidor entregar) e só vai ser revelado quando for trocado; até lá, dá para conferir o bloco da Base usado em cada minuto, mas não o desafio inteiro. Se a rede não responder a tempo, o minuto usa o desafio antigo e fica marcado como "reserva" na lista pública (<a href="/api/desafios">/api/desafios</a>).</p>
+</div>
 
 <p class="aviso">Resolver essas limitações exigiria um contrato novo, e o Grão decidiu não trocar o contrato: ele continua o mesmo desde o lançamento, com as mesmas regras para todo mundo. Sem promessa de preço ou de lucro.</p>

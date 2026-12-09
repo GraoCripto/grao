@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const src = path.join(raiz, 'site-src');
@@ -16,6 +17,28 @@ const avisoRede = process.env.AVISO
   : process.env.REDE === 'teste'
   ? '<div class="faixa-teste" role="note"><strong>Fase de testes</strong> na rede Base Sepolia: o GRAO daqui não vale nada e será zerado no lançamento oficial.</div>\n'
   : '';
+
+// Trava de segurança do navegador (Content-Security-Policy): só roda script do próprio site, e os
+// pedaços de script dentro da página entram pelo resumo (hash) do conteúdo. Protege a carteira do
+// navegador contra código injetado. As RPCs públicas ficam liberadas (a página Conferir aceita
+// qualquer RPC https). frame-ancestors não vale em <meta>: vai no cabeçalho do nginx.
+function comCsp(html) {
+  const resumos = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' ${resumos.join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self' https: http://127.0.0.1:* http://localhost:*", // o endereço local é o dos testes (anvil)
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+  return html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
+}
 
 fs.mkdirSync(path.join(saida, 'js'), { recursive: true });
 fs.mkdirSync(path.join(saida, 'download'), { recursive: true });
@@ -54,7 +77,7 @@ for (const id of IDIOMAS) {
       .replace('{{aviso_rede}}', avisoRede)
       .replace('{{scripts}}', scripts)
       .replace('{{conteudo}}', resto.join('\n---\n'));
-    fs.writeFileSync(path.join(id.saida, arq), html);
+    fs.writeFileSync(path.join(id.saida, arq), comCsp(html));
   }
 }
 fs.copyFileSync(path.join(src, 'grao.css'), path.join(saida, 'grao.css'));

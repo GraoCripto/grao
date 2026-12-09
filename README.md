@@ -13,6 +13,15 @@ with no premine, no sale and no team allocation. Website: https://graocripto.com
 - **The reward is split** among everyone who mined that minute, in proportion to their work.
 - **Proof of work:** `sha256(challenge[32] ‖ address[20] ‖ nonce[8 LE])` with at least `t` leading
   zero bits; a share is worth `2^(t − DIFIC_MIN)`. The server sets each miner's difficulty.
+- **Minute challenge:** `sha256(secret | GRAO | minute | hash)` where `hash` is the last Base block with
+  timestamp ≤ minute start − 12 s (since 2026-12-09 00:00 BRT; before that it was `sha256(secret | GRAO | minute)`).
+  Nobody, not even the server, knows a challenge before that block exists. `sha256(secret)` is published in
+  `/api/estado` → `regras.desafio.compromissoDoSegredo`; the secret is revealed when rotated. Per-minute data:
+  `/api/desafios` (a minute marked `reserva` used the old formula because the chain did not answer in time).
+- **Server limits:** minimum difficulty 16 bits; per-address `t` from its own history (~15 shares/min), returned
+  by `/api/estado?conta=0x…`; 1–64 nonces per request; at most 5,000 shares per address per minute;
+  shares for the previous minute accepted for 10 s (grace window); 120 requests per minute per IP. All of them
+  are also returned in `/api/estado` → `regras`.
 - **Emission:** total after block *n* = `10,000,000,000 × (1 − 2^(−n / 1,051,200))`. First block
   ≈ 6,594 GRAO, halving every 1,051,200 blocks (~2 years if every minute is mined), never above 10 billion.
 - **Registration:** every 4 hours (currently) the server proposes to the contract a Merkle root of all balances

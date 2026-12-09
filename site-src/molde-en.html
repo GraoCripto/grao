@@ -18,7 +18,7 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="9" ry="13" transform="rotate(30 16 16)" fill="#b7791f"/><path d="M11 25 C 15 18, 17 13, 22 7" stroke="#f6e7c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
       Grão
     </a>
-    <button class="menu-botao" aria-expanded="false" aria-controls="menu" onclick="const m=document.getElementById('menu');m.classList.toggle('aberto');this.setAttribute('aria-expanded',m.classList.contains('aberto'))">Menu</button>
+    <button class="menu-botao" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav class="menu" id="menu" aria-label="Main">
     <a href="/en/carteira">My wallet</a>
     <a href="/en/ranking">Ranking</a>
@@ -57,6 +57,8 @@
 (function () {
   var topo = document.querySelector('.topo');
   if (!topo) return;
+  var mb = topo.querySelector('.menu-botao');
+  if (mb) mb.addEventListener('click', function () { var m = document.getElementById('menu'); m.classList.toggle('aberto'); mb.setAttribute('aria-expanded', m.classList.contains('aberto')); });
   function ajustar() {
     topo.classList.remove('compacto');
     var marca = topo.querySelector('.marca'), menu = document.getElementById('menu'), idioma = topo.querySelector('.idioma');
@@ -78,7 +80,7 @@
 <footer class="rodape">
   <div class="envolve">
     <p><strong>Experimental project.</strong> GRAO is not an investment, has no promised value and nobody guarantees it will ever be worth anything. Mine for fun and out of curiosity.</p>
-    <p>Contract: <span class="mono" data-contrato>—</span> · Open source · <a href="/en/livro">Ledger</a> · <a href="/en/conferir">Verify</a> · <a href="/en/limitacoes">Limitations</a> · <a href="/en/perguntas#aviso">Legal notice</a></p>
+    <p>Contract: <span class="mono" data-contrato>—</span> · <a href="https://github.com/GraoCripto/grao" rel="noopener">Open source (GitHub)</a> · <a href="/en/livro">Ledger</a> · <a href="/en/conferir">Verify</a> · <a href="/en/limitacoes">Limitations</a> · <a href="/en/perguntas#aviso">Legal notice</a></p>
   </div>
 </footer>
 <script>

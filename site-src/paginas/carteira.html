@@ -1,12 +1,101 @@
 titulo: Minha carteira — GRAO
-descricao: Veja quanto GRAO você minerou, ligue sua mineração a uma carteira e saque para a MetaMask.
+descricao: Veja quanto GRAO você minerou, saque sem taxa e tenha uma carteira GRAO no navegador, sem instalar nada.
 scripts: pagina-carteira
 ---
 <h1>Minha carteira</h1>
 <p class="lead">O GRAO minerado vai se acumulando aqui. De tempos em tempos (hoje, a cada 4 horas), o total de todo mundo é registrado no contrato. Cada registro confirma <strong>500 blocos (8 horas e 20 minutos)</strong> depois, e a partir daí você pode sacar para a sua carteira quando quiser. Enquanto não confirma, o GRAO aparece como <strong>pendente</strong>.</p>
 
+<div class="cartao cw" id="cw" style="margin-top:20px">
+  <div id="cw-nova" class="oculto">
+    <h3>Carteira GRAO neste navegador</h3>
+    <p class="suave">Não tem MetaMask? Crie uma carteira aqui mesmo, sem instalar nada. Ela recebe o que você minerar, e o <strong>saque e o envio de GRAO saem sem taxa</strong>: o Grão paga os centavos de ETH da rede.</p>
+    <p class="suave">A chave fica <strong>só neste navegador</strong>. O site nunca vê a chave nem as 12 palavras.</p>
+    <div class="botoes"><button class="botao" id="cw-criar">Criar carteira</button><button class="botao secundario" id="cw-abrir-recuperar">Já tenho as 12 palavras</button></div>
+    <div id="cw-recuperar" class="oculto" style="margin-top:12px">
+      <label for="cw-frase">As 12 palavras (ou a chave secreta que começa com 0x)</label>
+      <textarea id="cw-frase" rows="3" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="botoes"><button class="botao" id="cw-recuperar-botao">Recuperar carteira</button></div>
+    </div>
+    <p id="cw-nova-status" class="suave"></p>
+  </div>
+
+  <div id="cw-trancada" class="oculto">
+    <h3>Carteira deste navegador (trancada)</h3>
+    <p class="suave" id="cw-trancada-end" style="overflow-wrap:anywhere"></p>
+    <label for="cw-senha-entrar">Senha da carteira</label>
+    <input type="password" id="cw-senha-entrar" autocomplete="current-password">
+    <div class="botoes"><button class="botao" id="cw-destrancar">Abrir carteira</button></div>
+    <p id="cw-trancada-status" class="suave"></p>
+  </div>
+
+  <div id="cw-aberta" class="oculto">
+    <div class="cw-topo">
+      <div>
+        <h3>Carteira deste navegador</h3>
+        <div class="cw-endereco"><code id="cw-endereco"></code> <button class="botao secundario pequeno" id="cw-copiar">Copiar</button></div>
+      </div>
+      <div class="cw-saldo"><div class="cw-saldo-valor" id="cw-grao">—</div><div class="suave">GRAO na carteira</div></div>
+    </div>
+    <div class="aviso-copia oculto" id="cw-aviso-copia">
+      <strong>Guarde a cópia de segurança.</strong> Se este navegador for limpo ou o aparelho estragar, só ela recupera o seu GRAO.
+      <button class="botao pequeno" id="cw-ir-copia">Ver as 12 palavras</button>
+    </div>
+    <div class="botoes cw-acoes">
+      <button class="botao" data-painel="cw-enviar">Enviar</button>
+      <button class="botao secundario" data-painel="cw-receber">Receber</button>
+      <button class="botao secundario" data-painel="cw-copia">Cópia de segurança</button>
+      <button class="botao secundario" data-painel="cw-senha">Senha</button>
+      <button class="botao secundario" data-painel="cw-mais">Mais</button>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-enviar">
+      <label for="cw-para">Para (endereço na rede Base, começa com 0x)</label>
+      <input type="text" id="cw-para" placeholder="0x..." autocomplete="off" spellcheck="false">
+      <label for="cw-valor">Quantos GRAO</label>
+      <div class="cw-linha"><input type="text" id="cw-valor" inputmode="decimal" placeholder="0" autocomplete="off"><button class="botao secundario pequeno" id="cw-tudo">Tudo</button></div>
+      <p class="suave">Sem taxa: o Grão paga a rede. Até <span id="cw-limite">5</span> envios grátis por dia. Mande só para carteira de verdade, nunca para endereço de corretora (Binance, Coinbase etc.): elas não reconhecem o GRAO.</p>
+      <div class="botoes"><button class="botao" id="cw-enviar-botao">Enviar sem taxa</button></div>
+      <p id="cw-enviar-status" class="suave"></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-receber">
+      <p class="suave">Para receber GRAO, passe este endereço (rede Base):</p>
+      <div class="cw-qr" id="cw-qr"></div>
+      <p><code id="cw-endereco-2" style="overflow-wrap:anywhere"></code></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-copia">
+      <p class="suave">Escreva num papel, na ordem, e guarde num lugar seguro. <strong>Nunca mostre para ninguém</strong>, nem digite em site nenhum: quem tem as palavras tem o seu GRAO. O Grão nunca vai pedir.</p>
+      <label class="cw-check"><input type="checkbox" id="cw-sozinho"> Ninguém está vendo a minha tela</label>
+      <div class="botoes"><button class="botao" id="cw-mostrar-copia" disabled>Mostrar</button></div>
+      <div id="cw-copia-caixa" class="oculto">
+        <ol class="cw-palavras" id="cw-palavras"></ol>
+        <p class="suave oculto" id="cw-copia-chave-txt">Esta carteira veio da identidade temporária antiga e não tem 12 palavras. A cópia dela é esta chave secreta (dá para importar na MetaMask em "Importar conta"):</p>
+        <p><code id="cw-chave" class="oculto" style="overflow-wrap:anywhere"></code></p>
+        <div class="botoes"><button class="botao" id="cw-guardei">Já anotei</button></div>
+      </div>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-senha">
+      <p class="suave" id="cw-senha-txt">Com senha, a chave fica trancada neste navegador e só abre quando você digitar a senha. Se esquecer a senha, só as 12 palavras recuperam a carteira.</p>
+      <label for="cw-senha-nova">Senha nova (pelo menos 6 caracteres)</label>
+      <input type="password" id="cw-senha-nova" autocomplete="new-password">
+      <div class="botoes"><button class="botao" id="cw-senha-botao">Pôr senha</button><button class="botao secundario oculto" id="cw-senha-tirar">Tirar a senha</button></div>
+      <p id="cw-senha-status" class="suave"></p>
+    </div>
+
+    <div class="cw-painel oculto" id="cw-mais">
+      <p class="suave">Para levar esta carteira para a MetaMask (ou outra), importe nela as 12 palavras: aparece o mesmo endereço, com o mesmo GRAO.</p>
+      <p class="suave">Tirar a carteira deste navegador apaga a chave daqui. O GRAO continua no endereço, mas só volta com as 12 palavras.</p>
+      <label class="cw-check"><input type="checkbox" id="cw-esquecer-ok"> Guardei as 12 palavras e entendo que, sem elas, perco o GRAO</label>
+      <div class="botoes"><button class="botao perigo" id="cw-esquecer" disabled>Tirar a carteira deste navegador</button></div>
+    </div>
+    <p id="cw-status" class="suave"></p>
+  </div>
+</div>
+
 <div class="cartao" style="margin-top:20px">
-  <label for="c-endereco">Endereço que minerou (sua MetaMask ou a identidade temporária do navegador)</label>
+  <label for="c-endereco">Endereço que minerou (sua MetaMask ou a carteira deste navegador)</label>
   <input type="text" id="c-endereco" placeholder="0x..." autocomplete="off" spellcheck="false">
   <div class="botoes"><button class="botao secundario" id="c-consultar">Consultar</button></div>
 </div>
@@ -21,8 +110,8 @@ scripts: pagina-carteira
   <p class="suave" id="c-epoca" style="margin-top:8px"></p>
 
   <div class="cartao oculto" style="margin-top:14px" id="c-vincular">
-    <h3>Este endereço é a identidade temporária do navegador</h3>
-    <p class="suave">Ele <strong>não é uma carteira</strong> (não é a sua MetaMask). Foi criado quando você clicou em "Começar sem carteira" e só existe neste navegador. Para sacar, ligue-o à sua carteira: tudo o que ele minerou, e o que ainda minerar, passa a ir para ela.</p>
+    <h3>Mandar este GRAO para a MetaMask (opcional)</h3>
+    <p class="suave">Este endereço é a <strong>carteira deste navegador</strong> (acima): o GRAO dele pode ser sacado e enviado aqui mesmo, sem taxa. Se preferir receber na MetaMask, ligue-o a ela: tudo o que ele minerou, e o que ainda minerar, passa a ir para lá.</p>
     <p class="suave">Copie o endereço da sua MetaMask (no topo dela, começa com 0x) e cole abaixo. O navegador assina o pedido sozinho, sem pedir nada à MetaMask.</p>
     <label for="c-destino">Endereço da sua MetaMask (vai receber o GRAO)</label>
     <input type="text" id="c-destino" placeholder="0x..." autocomplete="off" spellcheck="false">
@@ -33,9 +122,10 @@ scripts: pagina-carteira
   <div class="cartao" style="margin-top:14px">
     <h3>Sacar para a carteira</h3>
     <p class="suave" id="c-destino-texto" style="overflow-wrap:anywhere"></p>
-    <p class="suave">O saque é feito pela sua carteira (MetaMask ou parecida) e custa uns centavos de taxa da rede. Não existe valor mínimo.</p>
+    <p class="suave">O saque vai sempre para o endereço que recebe o GRAO. <strong>Sem taxa</strong>: o Grão paga os centavos de ETH da rede (até 6 saques grátis por dia). Se preferir, saque pela sua carteira (MetaMask ou parecida), pagando a taxa. Não existe valor mínimo.</p>
     <div class="botoes">
       <button class="botao" id="c-conectar">Conectar carteira</button>
+      <button class="botao oculto" id="c-sacar-gratis"></button>
       <button class="botao oculto" id="c-sacar">Sacar</button>
       <button class="botao secundario oculto" id="c-adicionar">Mostrar GRAO na carteira</button>
     </div>

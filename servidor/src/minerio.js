@@ -7,7 +7,6 @@ import { hashDoBloco, HASH_ZERO } from '../../comum/hashbloco.js';
 import { tPeloHistorico, pesoDaShare, compromissoDasShares, JANELA_HISTORICO } from '../../comum/trabalho.js';
 
 const enc = new TextEncoder();
-const cacheDesafio = new Map();
 
 export function agoraS() {
   return Date.now() / 1000;
@@ -18,16 +17,9 @@ export function minutoAtual(t = agoraS()) {
   return Math.floor((t - config.inicio) / 60);
 }
 
-/** Desafio de um minuto: só é revelado quando o minuto começa. */
-export function desafioDoMinuto(m) {
-  let d = cacheDesafio.get(m);
-  if (!d) {
-    d = sha256(enc.encode(`${config.segredo}|GRAO|${m}`));
-    cacheDesafio.set(m, d);
-    if (cacheDesafio.size > 10) cacheDesafio.delete(cacheDesafio.keys().next().value);
-  }
-  return d;
-}
+// desafio de cada minuto: ver desafio.js (desde a regra nova, mistura um bloco da Base)
+export { desafioDoMinuto } from './desafio.js';
+import { desafioDoMinuto } from './desafio.js';
 
 export const hex = (b) => '0x' + Buffer.from(b).toString('hex');
 

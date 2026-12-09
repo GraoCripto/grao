@@ -48,5 +48,9 @@ scripts:
   <h3>8. The contract only stores the latest hash</h3>
   <p class="suave">The hash of each registration is in the network events (which are permanent); the contract itself only stores the latest one. The events are enough to verify.</p>
 </div>
+<div class="cartao" style="margin-top:10px">
+  <h3>9. The minute challenge uses a server secret</h3>
+  <p class="suave">Until 12/09/2026, each minute's challenge came only from a server secret, so the server could know future challenges. Since then, the challenge mixes in the hash of a Base block from about 12 seconds before the minute starts: nobody, not even the server, knows the challenge before that block exists. The secret stays in the formula (so no miner can compute the challenge before the server hands it out) and will only be revealed when it is rotated; until then, you can check which Base block was used each minute, but not the whole challenge. If the network does not answer in time, the minute uses the old challenge and is marked "reserva" (fallback) in the public list (<a href="/api/desafios">/api/desafios</a>).</p>
+</div>
 
 <p class="aviso">Fixing these limitations would require a new contract, and Grão decided not to replace it: it stays the same since launch, with the same rules for everyone. No promise of price or profit.</p>

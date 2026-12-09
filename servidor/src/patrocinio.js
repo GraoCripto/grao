@@ -1,0 +1,281 @@
+// Taxa paga pelo Grão: saque e envio de GRAO para quem não tem ETH.
+//
+// Uma chave só para isso (CHAVE_TAXAS), separada do publicador e com pouco ETH. Ela nunca mexe no
+// GRAO de ninguém sozinha:
+//  - saque: o contrato manda o GRAO sempre para a própria conta (sacar(conta, total, prova)), então a
+//    chave só paga a taxa;
+//  - envio: a pessoa assina no navegador uma autorização "permit" (padrão EIP-2612) que deixa esta
+//    chave mover exatamente aquele valor, por poucos minutos, e um pedido "enviar X para Y". O
+//    servidor confere as duas, manda o permit e o transferFrom, e guarda o pedido assinado.
+// Se a chave vazar, o estrago máximo é o ETH que estiver nela (e envios assinados nos poucos
+// minutos em que valem).
+//
+// Limites contra abuso: por conta por dia (envios e saques), por IP por dia, e um teto de gasto por
+// dia (em reais, convertido pelo preço do ETH; sem preço, um valor fixo).
+import { createWalletClient, http, parseAbi, isAddress, verifyTypedData, verifyMessage, parseSignature, defineChain, nonceManager, formatUnits } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { config } from './config.js';
+import { db } from './db.js';
+import { prova, leitor } from './publicacao.js';
+import { mercado } from './mercado.js';
+
+const env = process.env;
+const cfg = {
+  chave: env.CHAVE_TAXAS || '',
+  tetoDiaBrl: Number(env.TAXAS_TETO_DIA_BRL || 5),
+  operacoesDia: Number(env.TAXAS_OPERACOES_DIA || 500),
+  enviosContaDia: Number(env.TAXAS_ENVIOS_CONTA_DIA || 5),
+  saquesContaDia: Number(env.TAXAS_SAQUES_CONTA_DIA || 6),
+  ipDia: Number(env.TAXAS_IP_DIA || 30),
+  ethBrlReserva: Number(env.TAXAS_ETH_BRL || 18000), // usado se o preço do ETH não estiver disponível
+  avisoEth: Number(env.TAXAS_AVISO_ETH || 0.0005),
+  prazoMaxS: 30 * 60, // um envio assinado vale no máximo 30 minutos
+};
+
+const abi = parseAbi([
+  'function sacar(address conta, uint256 total, bytes32[] prova)',
+  'function sacado(address) view returns (uint256)',
+  'function balanceOf(address) view returns (uint256)',
+  'function nonces(address) view returns (uint256)',
+  'function allowance(address, address) view returns (uint256)',
+  'function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)',
+  'function transferFrom(address from, address to, uint256 amount) returns (bool)',
+  'function registroEmVigor() view returns (uint64 epoca_, uint64 blocos_, uint256 distribuido_, bytes32 raiz_, bytes32 hashBloco_)',
+]);
+
+export const taxasAtivo = Boolean(cfg.chave && config.rpc && config.contrato);
+const conta = taxasAtivo ? privateKeyToAccount(cfg.chave, { nonceManager }) : null;
+export const enderecoTaxas = conta ? conta.address.toLowerCase() : null;
+const rede = defineChain({
+  id: config.chainId, name: 'rede', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: [config.rpc || 'http://127.0.0.1:8545'] } },
+});
+const escritor = conta ? createWalletClient({ chain: rede, transport: http(config.rpc), account: conta }) : null;
+const c = { address: config.contrato, abi };
+
+db.exec(`CREATE TABLE IF NOT EXISTS taxas (
+  id INTEGER PRIMARY KEY,
+  dia TEXT NOT NULL,          -- dia em Brasília (AAAA-MM-DD)
+  tipo TEXT NOT NULL,         -- 'saque' | 'envio' | 'permit'
+  conta TEXT NOT NULL,        -- quem sacou / quem enviou
+  para TEXT,                  -- destino do envio
+  valor TEXT,                 -- GRAO (wei)
+  ip TEXT,
+  tx TEXT,
+  custo TEXT NOT NULL,        -- wei de ETH: estimado ao enviar, real depois do recibo
+  estado TEXT NOT NULL,       -- 'enviada' | 'ok' | 'falhou'
+  pedido TEXT,                -- envio: a mensagem assinada pela pessoa e a assinatura (JSON)
+  quando INTEGER NOT NULL
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS taxas_dia ON taxas (dia, conta)');
+
+const hojeBrt = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const qContaDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND conta = ? AND tipo = ?");
+const qIpDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND ip = ? AND tipo != 'permit'");
+const qDia = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(CAST(custo AS INTEGER)), 0) gasto FROM taxas WHERE dia = ?");
+const qOpsDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND tipo != 'permit'");
+const inserir = db.prepare('INSERT INTO taxas (dia, tipo, conta, para, valor, ip, tx, custo, estado, pedido, quando) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const atualizar = db.prepare('UPDATE taxas SET custo = ?, estado = ? WHERE tx = ?');
+const qTx = db.prepare('SELECT tipo, conta, para, valor, estado, tx FROM taxas WHERE tx = ?');
+
+/** Mensagem que a pessoa assina junto com o permit (fica guardada como prova do pedido). */
+export function mensagemEnvio(de, para, valor, prazo) {
+  return `Grão: enviar ${valor} (wei) de GRAO de ${de.toLowerCase()} para ${para.toLowerCase()} (vale até ${prazo})`;
+}
+
+class Recusa extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
+
+// teto do dia em wei de ETH, pelo preço do ETH em reais
+async function tetoDiaWei() {
+  let ethBrl = cfg.ethBrlReserva;
+  try {
+    const m = await mercado();
+    if (m?.ethUsd && m?.usdBrl) ethBrl = m.ethUsd * m.usdBrl;
+  } catch {}
+  return BigInt(Math.floor((cfg.tetoDiaBrl / ethBrl) * 1e18));
+}
+
+async function conferirLimites(tipo, quem, ip, custoPrevisto) {
+  const dia = hojeBrt();
+  const porConta = tipo === 'saque' ? cfg.saquesContaDia : cfg.enviosContaDia;
+  if (qContaDia.get(dia, quem, tipo).n >= porConta) {
+    throw new Recusa(tipo === 'saque'
+      ? `limite de ${porConta} saques sem taxa por dia para esta conta; amanhã libera de novo`
+      : `limite de ${porConta} envios sem taxa por dia para esta carteira; amanhã libera de novo`, 429);
+  }
+  if (ip && qIpDia.get(dia, ip).n >= cfg.ipDia) throw new Recusa('limite de operações sem taxa por dia para esta conexão', 429);
+  if (qOpsDia.get(dia).n >= cfg.operacoesDia) throw new Recusa('a taxa grátis de hoje acabou; use a sua própria carteira com ETH ou tente amanhã', 429);
+  const { gasto } = qDia.get(dia);
+  if (BigInt(gasto) + custoPrevisto > await tetoDiaWei()) throw new Recusa('a taxa grátis de hoje acabou; use a sua própria carteira com ETH ou tente amanhã', 429);
+  const saldo = await leitor.getBalance({ address: conta.address });
+  saldoCache = { em: Date.now(), valor: saldo };
+  if (saldo < custoPrevisto * 2n) { avisarSaldo(saldo, true); throw new Recusa('a taxa grátis está sem saldo agora; tente mais tarde ou use a sua própria carteira com ETH', 503); }
+}
+
+// todas as transações saem uma de cada vez (a ordem dos nonces fica certa)
+let fila = Promise.resolve();
+const naFila = (fn) => { const r = fila.then(fn, fn); fila = r.catch(() => {}); return r; };
+
+async function custoPrevisto(gas) {
+  const f = await leitor.estimateFeesPerGas().catch(() => null);
+  const preco = f?.maxFeePerGas ?? (await leitor.getGasPrice());
+  return (gas * preco * 12n) / 10n;
+}
+
+// depois de mandar: espera o recibo e grava o custo real
+function acompanhar(hash) {
+  leitor.waitForTransactionReceipt({ hash, timeout: 180_000 }).then((r) => {
+    atualizar.run((r.gasUsed * r.effectiveGasPrice).toString(), r.status === 'success' ? 'ok' : 'falhou', hash);
+    if (r.status !== 'success') console.error(`taxa: transação ${hash} falhou na rede`);
+  }).catch((e) => console.error(`taxa: sem recibo de ${hash}:`, e.message))
+    .finally(() => leitor.getBalance({ address: conta.address }).then((s) => avisarSaldo(s)).catch(() => {}));
+}
+
+let avisadoEm = 0;
+function avisarSaldo(saldo, acabou = false) {
+  const limite = BigInt(Math.floor(cfg.avisoEth * 1e18));
+  if (saldo >= limite || Date.now() - avisadoEm < 12 * 3600e3 || !env.NTFY) return;
+  avisadoEm = Date.now();
+  fetch(env.NTFY, {
+    method: 'POST',
+    body: `A carteira que paga as taxas grátis (${conta.address}) está com ${formatUnits(saldo, 18)} ETH.${acabou ? ' Já está recusando pedidos.' : ''} Mande um pouco de ETH na rede Base para ela.`,
+    headers: { Title: 'Grao: taxa gratis com pouco ETH', Priority: acabou ? 'high' : 'default', Tags: 'fuelpump' },
+    signal: AbortSignal.timeout(20_000),
+  }).catch((e) => console.error('ntfy da taxa falhou:', e.message));
+}
+
+// saldo de ETH da chave de taxas, lido no máximo a cada minuto (o site esconde os botões sem saldo)
+let saldoCache = { em: 0, valor: 0n };
+async function saldoPagador() {
+  if (Date.now() - saldoCache.em > 60_000) {
+    try { saldoCache = { em: Date.now(), valor: await leitor.getBalance({ address: conta.address }) }; } catch {}
+  }
+  return saldoCache.valor;
+}
+
+/** Situação da taxa grátis para uma conta (o site mostra quanto ainda pode). */
+export async function situacaoTaxas(quem) {
+  if (!taxasAtivo) return { ativo: false };
+  // sem ETH para pelo menos umas operações, fica desligada para o site
+  if ((await saldoPagador()) < 10n ** 12n) return { ativo: false, semSaldo: true, pagador: enderecoTaxas };
+  const dia = hojeBrt();
+  const q = quem && isAddress(quem, { strict: false }) ? quem.toLowerCase() : null;
+  return {
+    ativo: true,
+    pagador: enderecoTaxas,
+    enviosPorDia: cfg.enviosContaDia,
+    saquesPorDia: cfg.saquesContaDia,
+    enviosHoje: q ? qContaDia.get(dia, q, 'envio').n : 0,
+    saquesHoje: q ? qContaDia.get(dia, q, 'saque').n : 0,
+    prazoMaxS: cfg.prazoMaxS,
+  };
+}
+
+/** Estado de uma transação paga pelo Grão. */
+export async function situacaoTx(hash) {
+  const t = qTx.get(String(hash).toLowerCase());
+  if (!t) return null;
+  if (t.estado === 'enviada') {
+    const r = await leitor.getTransactionReceipt({ hash: t.tx }).catch(() => null);
+    if (r) { t.estado = r.status === 'success' ? 'ok' : 'falhou'; atualizar.run((r.gasUsed * r.effectiveGasPrice).toString(), t.estado, t.tx); }
+  }
+  return t;
+}
+
+/** Saque sem taxa: manda sacar(conta, total, prova) pagando com a chave de taxas. */
+export async function sacarSemTaxa(quem, ip) {
+  if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
+  if (!isAddress(quem || '', { strict: false })) throw new Recusa('endereço inválido');
+  const q = quem.toLowerCase();
+  return naFila(async () => {
+    const p = prova(q);
+    if (!p || !p.prova) throw new Recusa('ainda não há GRAO confirmado no contrato para essa conta');
+    const [ja, vigor] = await Promise.all([
+      leitor.readContract({ ...c, functionName: 'sacado', args: [q] }),
+      leitor.readContract({ ...c, functionName: 'registroEmVigor' }),
+    ]);
+    if (vigor[3].toLowerCase() !== String(p.raiz).toLowerCase()) throw new Recusa('um registro novo está saindo agora no contrato; tente de novo em um minuto', 409);
+    if (BigInt(p.total) <= ja) throw new Recusa('nada novo para sacar: o que estava liberado já foi sacado');
+    const args = [q, BigInt(p.total), p.prova];
+    // simula antes: se a rede fosse recusar, não gasta taxa à toa
+    const gas = await leitor.estimateContractGas({ ...c, functionName: 'sacar', args, account: conta });
+    const previsto = await custoPrevisto(gas);
+    await conferirLimites('saque', q, ip, previsto);
+    const hash = await escritor.writeContract({ ...c, functionName: 'sacar', args, gas: (gas * 13n) / 10n });
+    inserir.run(hojeBrt(), 'saque', q, null, (BigInt(p.total) - ja).toString(), ip || null, hash.toLowerCase(), previsto.toString(), 'enviada', null, Math.floor(Date.now() / 1000));
+    console.log(`taxa: saque sem taxa de ${q} (${formatUnits(BigInt(p.total) - ja, 18)} GRAO) ${hash}`);
+    acompanhar(hash);
+    return { tx: hash, valor: (BigInt(p.total) - ja).toString() };
+  });
+}
+
+/**
+ * Envio sem taxa. `permit` é a assinatura EIP-712 do permit (dono = de, gastador = chave de taxas,
+ * valor exato, prazo); `assinatura` é a assinatura da mensagemEnvio(de, para, valor, prazo).
+ */
+export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura }, ip) {
+  if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
+  if (!isAddress(de || '', { strict: false }) || !isAddress(para || '', { strict: false })) throw new Recusa('endereço inválido');
+  const d = de.toLowerCase(), pa = para.toLowerCase();
+  if (d === pa) throw new Recusa('o destino tem que ser outro endereço');
+  if (pa === config.contrato || /^0x0{40}$/.test(pa)) throw new Recusa('esse destino queimaria o GRAO; escolha outro endereço');
+  let v, prz;
+  try { v = BigInt(valor); prz = BigInt(prazo); } catch { throw new Recusa('valor ou prazo inválido'); }
+  const agora = BigInt(Math.floor(Date.now() / 1000));
+  if (v <= 0n) throw new Recusa('o valor tem que ser maior que zero');
+  if (prz <= agora + 30n || prz > agora + BigInt(cfg.prazoMaxS)) throw new Recusa('a assinatura venceu ou tem prazo longo demais; tente de novo');
+  if (!/^0x[0-9a-fA-F]{130}$/.test(permit || '') || !/^0x[0-9a-fA-F]{130}$/.test(assinatura || '')) throw new Recusa('assinatura inválida');
+
+  return naFila(async () => {
+    const [saldo, nonce] = await Promise.all([
+      leitor.readContract({ ...c, functionName: 'balanceOf', args: [d] }),
+      leitor.readContract({ ...c, functionName: 'nonces', args: [d] }),
+    ]);
+    if (saldo < v) throw new Recusa('saldo de GRAO insuficiente nessa carteira');
+    const okPedido = await verifyMessage({ address: d, message: mensagemEnvio(d, pa, v.toString(), prz.toString()), signature: assinatura }).catch(() => false);
+    if (!okPedido) throw new Recusa('a assinatura do pedido não confere', 403);
+    const okPermit = await verifyTypedData({
+      address: d,
+      domain: { name: 'Grão', version: '1', chainId: config.chainId, verifyingContract: config.contrato },
+      types: { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] },
+      primaryType: 'Permit',
+      message: { owner: d, spender: conta.address, value: v, nonce, deadline: prz },
+      signature: permit,
+    }).catch(() => false);
+    if (!okPermit) throw new Recusa('a autorização (permit) não confere', 403);
+
+    const sig = parseSignature(permit);
+    const vSig = Number(sig.v ?? (sig.yParity + 27n));
+    const argsPermit = [d, conta.address, v, prz, vSig, sig.r, sig.s];
+    const gasPermit = await leitor.estimateContractGas({ ...c, functionName: 'permit', args: argsPermit, account: conta });
+    const gasEnvio = 90_000n; // transferFrom de ERC-20: ~35 mil; folga para conta nova
+    const previsto = await custoPrevisto(gasPermit + gasEnvio);
+    await conferirLimites('envio', d, ip, previsto);
+
+    const pedido = JSON.stringify({ mensagem: mensagemEnvio(d, pa, v.toString(), prz.toString()), assinatura, permit });
+    const quando = Math.floor(Date.now() / 1000);
+    const hPermit = await escritor.writeContract({ ...c, functionName: 'permit', args: argsPermit, gas: (gasPermit * 13n) / 10n });
+    inserir.run(hojeBrt(), 'permit', d, pa, v.toString(), ip || null, hPermit.toLowerCase(), ((previsto * gasPermit) / (gasPermit + gasEnvio)).toString(), 'enviada', null, quando);
+    const rp = await leitor.waitForTransactionReceipt({ hash: hPermit, timeout: 120_000 });
+    atualizar.run((rp.gasUsed * rp.effectiveGasPrice).toString(), rp.status === 'success' ? 'ok' : 'falhou', hPermit.toLowerCase());
+    if (rp.status !== 'success') throw new Recusa('a rede recusou a autorização; nada foi enviado', 502);
+    const hEnvio = await escritor.writeContract({ ...c, functionName: 'transferFrom', args: [d, pa, v], gas: gasEnvio });
+    inserir.run(hojeBrt(), 'envio', d, pa, v.toString(), ip || null, hEnvio.toLowerCase(), ((previsto * gasEnvio) / (gasPermit + gasEnvio)).toString(), 'enviada', pedido, quando);
+    console.log(`taxa: envio sem taxa ${formatUnits(v, 18)} GRAO de ${d} para ${pa} ${hEnvio}`);
+    acompanhar(hEnvio);
+    return { tx: hEnvio, txAutorizacao: hPermit };
+  });
+}
+
+/** Saldo de uma carteira na rede (para a carteira do navegador, que não tem RPC própria). */
+export async function saldoNaRede(quem) {
+  const q = quem.toLowerCase();
+  const [grao, eth, sacado, nonce] = await Promise.all([
+    leitor.readContract({ ...c, functionName: 'balanceOf', args: [q] }),
+    leitor.getBalance({ address: q }),
+    leitor.readContract({ ...c, functionName: 'sacado', args: [q] }),
+    leitor.readContract({ ...c, functionName: 'nonces', args: [q] }),
+  ]);
+  // nonce: o número que a próxima autorização (permit) dessa carteira tem que usar
+  return { conta: q, grao: grao.toString(), eth: eth.toString(), sacado: sacado.toString(), nonce: nonce.toString() };
+}

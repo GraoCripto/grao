@@ -1,5 +1,11 @@
 import { emissaoAte, recompensaDoBloco, MAXIMO } from '../../comum/curva.js';
-import { $, inteiro, formatarGrao, t, LOCALE } from './util.js';
+import { $, inteiro, formatarGrao, t, LOCALE, estado } from './util.js';
+
+// resumo publicado do segredo do desafio (regra nova: desafio com bloco da Base)
+estado().then((e) => {
+  const c = e.regras?.desafio?.compromissoDoSegredo;
+  for (const el of document.querySelectorAll('[data-compromisso]')) el.textContent = c || t('(ainda não ligado)', '(not enabled yet)');
+}).catch(() => {});
 
 const POR_ANO = 525_600;
 const ANOS = 16;

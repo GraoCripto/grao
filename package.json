@@ -9,6 +9,7 @@
   "devDependencies": {
     "@openzeppelin/merkle-tree": "^1.0.8",
     "esbuild": "^0.25.5",
+    "qrcode-generator": "^1.4.4",
     "viem": "^2.31.0"
   }
 }

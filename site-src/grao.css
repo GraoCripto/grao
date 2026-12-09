@@ -705,3 +705,30 @@ a { text-underline-offset: 2px; }
 .menu > a { font-family: inherit; font-size: .95rem; font-weight: 500; line-height: 1.2; }
 .menu > a[aria-current="page"] { font-weight: 650; }
 .menu > a.menu-minerar { font-weight: 650; }
+
+/* carteira do navegador (página Minha carteira) */
+input[type="password"] { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: inherit; }
+input[type="password"]:focus, textarea:focus { outline: 2px solid var(--ouro); outline-offset: 1px; border-color: var(--ouro); }
+.botao.pequeno { padding: 6px 12px; font-size: .88rem; }
+.cw { border-top: 4px solid var(--ouro); }
+.cw h3 { margin-top: 0; }
+.cw-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.cw-endereco { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cw-endereco code { font-size: .86rem; overflow-wrap: anywhere; }
+.cw-saldo { text-align: right; }
+.cw-saldo-valor { font-size: 1.7rem; font-weight: 700; color: var(--ouro-forte); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.cw-saldo-valor .dec { font-size: .6em; opacity: .7; }
+.cw-acoes { margin-top: 14px; }
+.cw-acoes .botao.ativo { outline: 2px solid var(--ouro); outline-offset: 1px; }
+.cw-painel { margin-top: 14px; padding: 16px; border: 1px solid var(--borda); border-radius: 12px; background: var(--fundo); }
+.cw-painel label { display: block; margin-top: 8px; }
+.cw-linha { display: flex; gap: 8px; align-items: center; }
+.cw-linha input { flex: 1; }
+.cw-check { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 400; }
+.cw-check input { margin-top: 4px; }
+.cw-qr { width: 200px; max-width: 100%; background: #fff; padding: 10px; border-radius: 10px; }
+.cw-qr svg { display: block; width: 100%; height: auto; }
+.cw-palavras { columns: 3 140px; padding-left: 28px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1rem; background: var(--cartao); border: 1px dashed var(--borda); border-radius: 10px; padding-top: 10px; padding-bottom: 10px; }
+.cw-palavras li { padding: 3px 0; }
+.aviso-copia { margin-top: 12px; padding: 12px 14px; border-radius: 10px; border-left: 4px solid var(--moeda); background: color-mix(in srgb, var(--moeda) 14%, transparent); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 560px) { .cw-saldo { text-align: left; } }

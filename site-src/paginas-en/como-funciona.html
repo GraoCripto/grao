@@ -48,5 +48,10 @@ scripts: pagina-como-funciona
   <tr><th>Proof of work</th><td class="mono">sha256(challenge ‖ address ‖ nonce) with N leading zero bits</td></tr>
   <tr><th>Weight of a share</th><td>2<sup>(difficulty − minimum)</sup>: harder shares are worth more, so fast machines send fewer requests</td></tr>
   <tr><th>Total up to block n</th><td class="mono">10,000,000,000 × (1 − 2<sup>−n / 1,051,200</sup>)</td></tr>
+  <tr><th>Minimum difficulty</th><td>16 zero bits. Each address's difficulty (<span class="mono">t</span>) comes from its own history, aiming at about 15 shares per minute, and is shown at <span class="mono">/api/estado?conta=0x…</span></td></tr>
+  <tr><th>Sending shares</th><td>1 to 64 nonces per request; up to 5,000 shares per address per minute; up to 120 requests per minute per connection (IP)</td></tr>
+  <tr><th>Grace window</th><td>shares from the minute that just ended still count for <strong>10 seconds</strong> (so a slow connection does not lose work)</td></tr>
+  <tr><th>Registration in the contract</th><td>every 4 hours; each registration becomes valid 500 blocks (8h20) later</td></tr>
+  <tr><th>Minute challenge</th><td><span class="mono">sha256(secret | GRAO | minute | Base block hash)</span>, using the last Base block from at least 12 seconds before the minute starts. Nobody, not even the server, knows the challenge before that block exists. A hash of the secret was published in advance: <span class="mono" data-compromisso style="overflow-wrap:anywhere">—</span>. The secret will be revealed when it is rotated, and then anyone can recompute every challenge. The per-minute list is at <a href="/api/desafios">/api/desafios</a>.</td></tr>
   <tr><th>Contract</th><td class="mono" data-contrato>—</td></tr>
 </tbody></table></div>

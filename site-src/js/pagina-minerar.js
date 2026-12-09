@@ -29,7 +29,7 @@ function definirConta(c, local) {
   $('m-conta').title = conta;
   const cor = (i) => `hsl(${parseInt(conta.slice(2 + i * 6, 8 + i * 6), 16) % 360} 65% 55%)`;
   $('m-avatar').style.background = `conic-gradient(from 45deg, ${cor(0)}, ${cor(1)}, ${cor(2)}, ${cor(0)})`;
-  $('m-selo-conta').textContent = local ? t('Identidade temporária', 'Temporary identity') : t('Sua carteira', 'Your wallet');
+  $('m-selo-conta').textContent = local ? t('Carteira deste navegador', 'This browser\'s wallet') : t('Sua carteira', 'Your wallet');
   $('m-selo-conta').classList.toggle('temporaria', local);
   $('m-tipo-conta').classList.toggle('alerta', local);
   $('m-tipo-conta').replaceChildren(...(local

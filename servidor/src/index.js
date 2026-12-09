@@ -14,6 +14,9 @@ import { resumoApelidos, moderarApelido } from './apelidos.js';
 import { acompanharSaques, resumoSaques } from './saques.js';
 import { acompanharLivro, resumoLivro } from './livro.js';
 import { mercado } from './mercado.js';
+import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
+import { MAX_SHARES_MINUTO } from './minerio.js';
+import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, saldoNaRede } from './patrocinio.js';
 import { exportarFaltantes, lerRegistro } from './registros.js';
 import { recompensaDoBloco, emissaoAte } from '../../comum/curva.js';
 
@@ -120,6 +123,15 @@ function estado(contaPedida) {
     propostas: propostasEsperando(), // contrato versão 4: todos os que esperam valer (a fila), do mais antigo ao mais novo
     publicacaoAtiva: ativo,
     registroACadaMin: config.publicarACadaMin, // de quanto em quanto tempo o servidor propõe um registro
+    // regras do servidor, públicas (antes só estavam no código)
+    regras: {
+      dificMin: config.dificMin,
+      toleranciaS: config.graca, // shares do minuto que acabou ainda valem por estes segundos
+      pedidosPorMinutoPorIp: config.limitePorMinuto,
+      noncesPorPedido: 64,
+      sharesPorMinutoPorEndereco: MAX_SHARES_MINUTO,
+      desafio: descricaoRegra(),
+    },
   };
 }
 
@@ -376,7 +388,35 @@ const servidor = http.createServer(async (req, res) => {
       return responder(res, 200, blocosParaConferir(de, ate), { 'cache-control': 'public, max-age=30' });
     }
 
+    if (req.method === 'GET' && p === '/api/desafios') {
+      const atual = minutoAtual();
+      const ate = Math.min(atual, Number(url.searchParams.get('ate')) || atual);
+      const de = Math.max(ate - 1439, Number(url.searchParams.get('de')) || ate - 59);
+      return responder(res, 200, { regra: descricaoRegra(), lista: desafiosDe(de, ate) });
+    }
     if (req.method === 'GET' && p === '/api/numeros') return responder(res, 200, await numeros());
+    // taxa grátis (patrocinio.js): saque e envio de GRAO para quem não tem ETH
+    if (req.method === 'GET' && p === '/api/taxas') return responder(res, 200, await situacaoTaxas(url.searchParams.get('conta')));
+    if (req.method === 'GET' && (m = p.match(/^\/api\/taxas\/tx\/(0x[0-9a-fA-F]{64})$/))) {
+      const t = await situacaoTx(m[1]);
+      return responder(res, t ? 200 : 404, t || { erro: 'transação não encontrada' });
+    }
+    if (req.method === 'GET' && (m = p.match(/^\/api\/saldo\/(0x[0-9a-fA-F]{40})$/))) {
+      if (!ativo && !taxasAtivo) return responder(res, 503, { erro: 'sem acesso à rede' });
+      return responder(res, 200, await saldoNaRede(m[1]));
+    }
+    if (req.method === 'POST' && (p === '/api/sacar-sem-taxa' || p === '/api/enviar-sem-taxa')) {
+      try {
+        const corpo = await lerCorpo(req);
+        const r = p === '/api/sacar-sem-taxa' ? await sacarSemTaxa(corpo.conta, ip) : await enviarSemTaxa(corpo, ip);
+        return responder(res, 200, r);
+      } catch (e) {
+        if (e.status) return responder(res, e.status, { erro: e.message });
+        console.error('taxa grátis:', e.shortMessage || e.message);
+        return responder(res, 502, { erro: 'a rede recusou: ' + (e.shortMessage || e.message).split('\n')[0] });
+      }
+    }
+
     if (req.method === 'GET' && p === '/api/mercado') return responder(res, 200, await mercado(), { 'cache-control': 'public, max-age=30' });
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/conta\/(0x[0-9a-fA-F]{40})$/))) {
@@ -490,6 +530,8 @@ async function rotinaPublicacao() {
   try { await publicarEpoca(); } catch (e) { console.error('erro ao publicar:', e.shortMessage || e.message); }
 }
 setInterval(rotinaPublicacao, 30_000);
+setInterval(() => prepararDesafios().catch(() => {}), 2_000);
+prepararDesafios().catch(() => {});
 
 // pagamentos com GRAO: lê a blockchain em pedaços e guarda no banco (ver pagamentos.js)
 async function rotinaPagamentos() {

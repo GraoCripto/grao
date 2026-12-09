@@ -18,7 +18,7 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="9" ry="13" transform="rotate(30 16 16)" fill="#b7791f"/><path d="M11 25 C 15 18, 17 13, 22 7" stroke="#f6e7c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
       Grão
     </a>
-    <button class="menu-botao" aria-expanded="false" aria-controls="menu" onclick="const m=document.getElementById('menu');m.classList.toggle('aberto');this.setAttribute('aria-expanded',m.classList.contains('aberto'))">Menu</button>
+    <button class="menu-botao" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav class="menu" id="menu" aria-label="Principal">
     <a href="/carteira">Minha carteira</a>
     <a href="/ranking">Ranking</a>
@@ -57,6 +57,8 @@
 (function () {
   var topo = document.querySelector('.topo');
   if (!topo) return;
+  var mb = topo.querySelector('.menu-botao');
+  if (mb) mb.addEventListener('click', function () { var m = document.getElementById('menu'); m.classList.toggle('aberto'); mb.setAttribute('aria-expanded', m.classList.contains('aberto')); });
   function ajustar() {
     topo.classList.remove('compacto');
     var marca = topo.querySelector('.marca'), menu = document.getElementById('menu'), idioma = topo.querySelector('.idioma');
@@ -78,7 +80,7 @@
 <footer class="rodape">
   <div class="envolve">
     <p><strong>Projeto experimental.</strong> O GRAO não é investimento, não tem promessa de valor e ninguém garante que ele vá valer alguma coisa. Minere por diversão e por curiosidade.</p>
-    <p>Contrato: <span class="mono" data-contrato>—</span> · Código aberto · <a href="/livro">Livro</a> · <a href="/conferir">Conferir</a> · <a href="/limitacoes">Limitações</a> · <a href="/perguntas#aviso">Aviso legal</a></p>
+    <p>Contrato: <span class="mono" data-contrato>—</span> · <a href="https://github.com/GraoCripto/grao" rel="noopener">Código aberto (GitHub)</a> · <a href="/livro">Livro</a> · <a href="/conferir">Conferir</a> · <a href="/limitacoes">Limitações</a> · <a href="/perguntas#aviso">Aviso legal</a></p>
   </div>
 </footer>
 <script>

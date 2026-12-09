@@ -48,5 +48,10 @@ scripts: pagina-como-funciona
   <tr><th>Prova de trabalho</th><td class="mono">sha256(desafio ‖ endereço ‖ nonce) com N bits zero no começo</td></tr>
   <tr><th>Peso de uma share</th><td>2<sup>(dificuldade − mínimo)</sup>: shares mais difíceis valem mais, então máquinas rápidas mandam menos pedidos</td></tr>
   <tr><th>Total até o bloco n</th><td class="mono">10.000.000.000 × (1 − 2<sup>−n / 1.051.200</sup>)</td></tr>
+  <tr><th>Dificuldade mínima</th><td>16 bits zero. A dificuldade de cada endereço (<span class="mono">t</span>) é calculada pelo histórico dele, mirando umas 15 shares por minuto, e aparece em <span class="mono">/api/estado?conta=0x…</span></td></tr>
+  <tr><th>Envio de shares</th><td>de 1 a 64 nonces por pedido; até 5.000 shares por endereço por minuto; até 120 pedidos por minuto por conexão (IP)</td></tr>
+  <tr><th>Tolerância</th><td>shares do minuto que acabou ainda valem por <strong>10 segundos</strong> (para a internet lenta não fazer ninguém perder trabalho)</td></tr>
+  <tr><th>Registro no contrato</th><td>a cada 4 horas; cada registro vale 500 blocos (8h20) depois</td></tr>
+  <tr><th>Desafio do minuto</th><td><span class="mono">sha256(segredo | GRAO | minuto | hash do bloco da Base)</span>, com o último bloco da Base de até 12 segundos antes do minuto começar. Ninguém, nem o servidor, sabe o desafio antes de esse bloco existir. O resumo do segredo foi publicado antes: <span class="mono" data-compromisso style="overflow-wrap:anywhere">—</span>. O segredo vai ser revelado quando for trocado, e aí qualquer um refaz todos os desafios. A lista de cada minuto fica em <a href="/api/desafios">/api/desafios</a>.</td></tr>
   <tr><th>Contrato</th><td class="mono" data-contrato>—</td></tr>
 </tbody></table></div>
