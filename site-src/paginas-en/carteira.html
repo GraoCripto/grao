@@ -1,0 +1,44 @@
+titulo: My wallet — GRAO
+descricao: See how much GRAO you mined, link your mining to a wallet and withdraw to MetaMask.
+scripts: pagina-carteira
+---
+<h1>My wallet</h1>
+<p class="lead">The GRAO you mine piles up here. From time to time (currently every 4 hours), everyone's total is registered in the contract. Each registration confirms <strong>500 blocks (8 hours and 20 minutes)</strong> later, and from then on you can withdraw to your wallet whenever you want. Until it confirms, the GRAO shows as <strong>pending</strong>.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <label for="c-endereco">Address that mined (your MetaMask or the browser's temporary identity)</label>
+  <input type="text" id="c-endereco" placeholder="0x..." autocomplete="off" spellcheck="false">
+  <div class="botoes"><button class="botao secundario" id="c-consultar">Look up</button></div>
+</div>
+
+<div id="c-resultado" class="oculto">
+  <div class="saldo-grade">
+    <div class="saldo s-min"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 20 10"/><path d="M17 7 6 18l-2 2"/><path d="M9 3c4 0 8 2 12 8"/></svg></span>Grains mined</div><div class="saldo-valor"><span id="c-minerado">0</span></div><div class="saldo-sub">GRAO, in <span id="c-blocos">0</span> blocks</div></div>
+    <div class="saldo s-pend"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Pending</div><div class="saldo-valor"><span id="c-pendente">0</span></div><div class="saldo-sub" id="c-pendente-quando">confirm 500 blocks (8h20) after the registration</div></div>
+    <div class="saldo s-disp"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>Available to withdraw</div><div class="saldo-valor"><span id="c-disponivel">0</span></div><div class="saldo-sub">GRAO confirmed, ready to withdraw</div></div>
+    <div class="saldo s-sac"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></span>Already withdrawn</div><div class="saldo-valor"><span id="c-sacado">0</span></div><div class="saldo-sub">GRAO in your wallet</div></div>
+  </div>
+  <p class="suave" id="c-epoca" style="margin-top:8px"></p>
+
+  <div class="cartao oculto" style="margin-top:14px" id="c-vincular">
+    <h3>This address is the browser's temporary identity</h3>
+    <p class="suave">It is <strong>not a wallet</strong> (it is not your MetaMask). It was created when you clicked "Start without a wallet" and only exists in this browser. To withdraw, link it to your wallet: everything it mined, and everything it still mines, goes to that wallet.</p>
+    <p class="suave">Copy your MetaMask address (at the top, starts with 0x) and paste it below. The browser signs the request by itself, without asking MetaMask for anything.</p>
+    <label for="c-destino">Your MetaMask address (will receive the GRAO)</label>
+    <input type="text" id="c-destino" placeholder="0x..." autocomplete="off" spellcheck="false">
+    <div class="botoes"><button class="botao" id="c-vincular-botao">Link to my wallet</button></div>
+    <p class="suave" id="c-vincular-status"></p>
+  </div>
+
+  <div class="cartao" style="margin-top:14px">
+    <h3>Withdraw to your wallet</h3>
+    <p class="suave" id="c-destino-texto" style="overflow-wrap:anywhere"></p>
+    <p class="suave">The withdrawal is made with your wallet (MetaMask or similar) and costs a few cents of network fee. There is no minimum amount.</p>
+    <div class="botoes">
+      <button class="botao" id="c-conectar">Connect wallet</button>
+      <button class="botao oculto" id="c-sacar">Withdraw</button>
+      <button class="botao secundario oculto" id="c-adicionar">Show GRAO in wallet</button>
+    </div>
+    <p id="c-saque-status" class="suave"></p>
+  </div>
+</div>

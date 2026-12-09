@@ -1,0 +1,52 @@
+titulo: Limitações — GRAO
+descricao: O que o contrato do Grão garante e o que ele não garante, explicado sem rodeios.
+scripts:
+---
+<h1>Limitações</h1>
+<p class="lead">O Grão é um experimento. Esta página diz, sem rodeios, o que o contrato garante e o que ele <strong>não</strong> garante. O contrato não pode ser trocado, então estas limitações valem para sempre.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <h3>O que o contrato garante</h3>
+  <ul>
+    <li>Nunca existirão mais de 10 bilhões de GRAO, e a emissão segue a curva publicada: ninguém consegue criar GRAO acima dela.</li>
+    <li>Não existe botão para criar GRAO, mudar a curva, congelar ou tirar o saldo de alguém.</li>
+    <li>Cada saque só sai com uma prova que bate com a raiz gravada no contrato, e ninguém saca duas vezes o mesmo GRAO.</li>
+    <li>O saque funciona mesmo se o site sair do ar (<a href="/saque-emergencia">saque de emergência</a>).</li>
+  </ul>
+</div>
+
+<h2>O que ele não garante</h2>
+<div class="cartao">
+  <h3>1. Quem divide o GRAO é o servidor</h3>
+  <p class="suave">O contrato limita o <strong>total</strong> que pode ser distribuído, mas não confere quem recebe quanto. Essa divisão é feita pelo servidor de conferência. A confiança vem de tudo ser público: os blocos, os registros com o diário de cada mudança, o hash do último bloco gravado no contrato e a <a href="/conferir">conferência</a> que qualquer pessoa pode rodar. Não é uma garantia matemática do contrato.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>2. O limite de blocos é pelo tempo, não pelos blocos minerados</h3>
+  <p class="suave">Quem tivesse a chave de publicação poderia propor um registro falso. Por isso todo registro só passa a valer <strong>500 blocos (8 horas e 20 minutos) depois</strong> de proposto. Nesse tempo um vigia confere o registro com o servidor e o guardião (uma chave que só pode cancelar registros e suspender quem publica) cancela sozinho o falso, em segundos, antes de ele liberar qualquer saque. O dono do contrato também pode cancelar. Cada registro também só pode acrescentar os minutos que passaram desde o registro anterior, não os minutos "dormidos" de antes. O limite que sobra: se o vigia estiver fora do ar e ninguém cancelar em 8 horas e 20 minutos, o registro falso vale.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>3. Um registro errado só pode ser cancelado antes de valer</h3>
+  <p class="suave">Durante os 500 blocos de espera, o registro proposto pode ser cancelado (e com ele os que vieram depois, que são propostos de novo com os saldos certos). Depois que vale, o número de blocos e o total registrado nunca diminuem no contrato: um registro errado que passou a valer fica. O que dá para fazer é parar os próximos (trocando quem publica).</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>4. A raiz é substituída a cada registro</h3>
+  <p class="suave">Cada registro troca a raiz inteira. Uma prova de saque antiga deixa de valer quando sai um registro novo: se você enviar o saque bem nessa hora, ele é recusado e você perde só a taxa (centavos). O contrato também não impede que o saldo de alguém caia de um registro para outro; quem garante isso é o servidor, que confere antes de publicar, e a conferência pública, que mostraria.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>5. O trabalho só pode ser refeito a partir de 05/12/2026</h3>
+  <p class="suave">Desde 05/12/2026, cada bloco guarda as shares de cada minerador: o endereço, a dificuldade e os nonces. O hash do bloco inclui um resumo dessas shares, e esse hash fica gravado no contrato. Por isso, qualquer pessoa confere em <a href="/conferir">Conferir</a> que cada minerador recebeu pelo trabalho que mandou e que a dificuldade foi a que o servidor dá a todos. Nos blocos anteriores, o servidor guardava só o esforço total de cada endereço: dá para conferir a divisão e a curva, mas não refazer o trabalho. Uma limitação continua: o desafio de cada minuto vem de um segredo do servidor e só fica público quando o minuto acaba.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>6. Troca de quem publica é imediata</h3>
+  <p class="suave">O dono do contrato troca o publicador na hora, sem prazo de espera, e não existe pausa de emergência. Isso serve para reagir rápido a um problema, mas também quer dizer que tudo depende da carteira do dono estar segura.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>7. Pagamentos e transferências diretas</h3>
+  <p class="suave">O contrato não confere o código de pedido (<span class="mono">ref</span>) de um pagamento: quem vende é que confere se o pagamento é o certo (veja <a href="/onde-usar#lojistas">para lojistas</a>). GRAO mandado direto para o endereço do contrato, fora da função de pagar, não volta para ninguém: fica parado no contrato e, na prática, funciona como queimado.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>8. O contrato guarda só o último hash</h3>
+  <p class="suave">O hash de cada registro fica nos eventos da rede (que são permanentes); o contrato em si guarda só o último. Para conferir, os eventos bastam.</p>
+</div>
+
+<p class="aviso">Resolver essas limitações exigiria um contrato novo, e o Grão decidiu não trocar o contrato: ele continua o mesmo desde o lançamento, com as mesmas regras para todo mundo. Sem promessa de preço ou de lucro.</p>

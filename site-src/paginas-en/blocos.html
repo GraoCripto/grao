@@ -1,0 +1,35 @@
+titulo: Grão blocks — explorer
+descricao: Every Grão block since the first: time, challenge, reward, who mined and the registration of each one in the contract.
+scripts: pagina-blocos
+---
+<h1>Blocks</h1>
+<p class="lead">Every Grão block, from the newest to the first. Click a block to see who mined it and how much each miner earned.</p>
+
+<section class="grade grade-numeros" aria-label="Network now" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Height (latest block)</div><div class="numero" id="b-altura">—</div></div>
+  <div class="cartao"><div class="rotulo">Next block reward</div><div class="numero" id="b-recompensa">—</div></div>
+  <div class="cartao"><div class="rotulo">Mining now</div><div class="numero" id="b-agora">—</div><div class="rotulo" id="b-taxa"></div></div>
+  <div class="cartao"><div class="rotulo">GRAO created so far</div><div class="numero" id="b-emitido">—</div><div class="rotulo" id="b-emitido-pct"></div></div>
+</section>
+
+<form class="busca-bloco" id="b-busca" role="search">
+  <label for="b-numero" class="oculto-visual">Go to block</label>
+  <input type="text" id="b-numero" inputmode="numeric" placeholder="Go to block no.…" autocomplete="off">
+  <button class="botao secundario" type="submit">View block</button>
+</form>
+
+<div id="b-detalhe" class="cartao oculto" style="margin-top:14px"></div>
+
+<div class="tabela-rola" style="margin-top:14px"><table class="tabela-explorador">
+  <thead><tr>
+    <th>Block</th><th>Date and time</th><th class="so-largo">Hash</th><th class="dir">Reward</th>
+    <th class="dir so-largo">Miners</th><th class="dir so-largo">Hashes</th><th class="so-largo">Largest share</th><th>Registration</th>
+  </tr></thead>
+  <tbody id="b-lista"><tr><td colspan="8" class="suave">Loading…</td></tr></tbody>
+</table></div>
+<div class="paginacao">
+  <button class="botao secundario" id="b-novos">← Newer</button>
+  <span class="suave" id="b-pagina"></span>
+  <button class="botao secundario" id="b-antigos">Older →</button>
+</div>
+<p class="suave" style="margin-top:16px">Each block is a minute in which someone mined. Minutes with nobody do not become blocks. The <strong>hash</strong> of each block is calculated from its content (number, minute, challenge, reward, who mined and how much they earned) and from the previous block's hash. That is why blocks are chained: changing an old block would change its hash and the hash of all the following ones. In each block, the "Verify this hash" button recalculates everything in your browser. The <strong>registration</strong> shows which publication in the contract included the block; before that, it shows as "waiting".</p>

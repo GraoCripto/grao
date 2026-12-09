@@ -1,0 +1,48 @@
+titulo: Ledger — GRAO
+descricao: Every GRAO movement — withdrawals, buys, sells, transfers and burns — read straight from the Base blockchain.
+scripts: pagina-livro
+---
+<h1>Ledger</h1>
+<p class="lead">Every GRAO movement, newest first: miners' withdrawals, buys and sells in the Uniswap pool, transfers between wallets and burns. All read straight from the Base blockchain (the <span class="mono">Transfer</span> event); each row links to its transaction so you can check it.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">GRAO in wallets</div><div class="numero" id="l-existe">—</div><div class="rotulo" id="l-carteiras">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Created by withdrawals</div><div class="numero" id="l-criado">—</div><div class="rotulo"><a href="/en/saques">See withdrawals</a></div></div>
+  <div class="cartao"><div class="rotulo">Burned</div><div class="numero" id="l-queimado">—</div><div class="rotulo">messages, nicknames and burns</div></div>
+  <div class="cartao"><div class="rotulo">Bought / sold in the pool</div><div class="numero" id="l-trocas">—</div><div class="rotulo" id="l-trocas-qtd">&nbsp;</div></div>
+</div>
+
+<h2 style="margin-top:28px">Who holds GRAO</h2>
+<p class="suave">Balance of each wallet, adding up everything that came in and went out of it in the ledger. What hasn't been withdrawn yet stays in the contract and isn't shown here.</p>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>Wallet</th><th class="dir">GRAO</th><th class="dir">Share</th></tr></thead>
+  <tbody id="l-detentores"><tr><td colspan="4" class="suave">Loading…</td></tr></tbody>
+</table></div>
+
+<h2 style="margin-top:28px">Movements</h2>
+<form class="lv-filtro" id="l-filtro" role="search">
+  <div><label for="l-tipo">Type</label>
+  <select id="l-tipo">
+    <option value="">All</option>
+    <option value="saque">Withdrawals</option>
+    <option value="compra">Pool buys</option>
+    <option value="venda">Pool sells</option>
+    <option value="transferencia">Transfers</option>
+    <option value="queima">Burns</option>
+    <option value="mineradores">To the miners</option>
+    <option value="liquidez-entrou">GRAO added to the pool</option>
+    <option value="liquidez-saiu">GRAO removed from the pool</option>
+  </select></div>
+  <div><label for="l-conta">Wallet or nickname</label>
+  <input type="text" id="l-conta" placeholder="0x… or nickname" autocomplete="off"></div>
+  <div class="lv-filtro-botoes"><button class="botao" type="submit">Filter</button> <button class="botao secundario" type="button" id="l-limpar">Clear</button></div>
+</form>
+<p class="erro-texto" id="l-erro" hidden></p>
+
+<div class="tabela-rola" style="margin-top:10px"><table class="lv-tabela">
+  <thead><tr><th>When</th><th>Type</th><th>From</th><th>To</th><th class="dir">GRAO</th><th>Transaction</th></tr></thead>
+  <tbody id="l-lista"><tr><td colspan="6" class="suave">Loading…</td></tr></tbody>
+</table></div>
+<p style="text-align:center;margin-top:12px"><button class="botao secundario" id="l-mais" hidden>Load more</button></p>
+<p class="dica" id="l-lido">&nbsp;</p>
+<p class="dica">Click a wallet to see only its movements. When a trade goes through a Uniswap router, the ledger shows only who bought or sold, without the middleman.</p>

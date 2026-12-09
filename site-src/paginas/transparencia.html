@@ -1,0 +1,144 @@
+titulo: Transparência — GRAO
+descricao: Blocos ao vivo, ranking de mineradores, registros no contrato e quanto o criador minerou.
+scripts: pagina-transparencia
+---
+<h1>Transparência</h1>
+<p class="lead">Tudo o que o servidor de conferência faz fica público aqui: cada bloco, quem minerou, quanto cada um ganhou e cada registro feito no contrato.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Blocos fechados</div><div class="numero" id="t-blocos">—</div><div class="rotulo">um por minuto com mineração</div></div>
+  <div class="cartao"><div class="rotulo">Mineradores nas últimas 24h</div><div class="numero" id="t-24h">—</div><div class="rotulo" id="t-agora">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Velocidade da rede agora</div><div class="numero" id="t-taxa">—</div><div class="rotulo">hashes por segundo, somando todos</div></div>
+</div>
+
+<section class="cartao t-registros" aria-labelledby="t-reg-titulo">
+  <h2 id="t-reg-titulo" class="t-reg-titulo">Situação dos registros</h2>
+  <div class="t-reg-grade">
+    <div class="t-reg-vigor">
+      <div class="rotulo">Em vigor (já dá para sacar)</div>
+      <div class="numero" id="t-epoca">—</div>
+      <div class="t-reg-info" id="t-epoca-info"></div>
+    </div>
+    <div class="t-reg-fila">
+      <div class="rotulo">Esperando os 500 blocos</div>
+      <div id="t-fila"><p class="t-reg-info">—</p></div>
+    </div>
+  </div>
+</section>
+<p class="aviso">Não precisa acreditar nesta página: <a href="/conferir"><strong>confira você mesmo</strong></a>. A conferência refaz, no seu navegador, todos os blocos e a divisão, e compara com o que está gravado no contrato. O que o sistema <em>não</em> garante está em <a href="/limitacoes">Limitações</a>.</p>
+
+<h2>A história do GRAO</h2>
+<p class="suave">Cada dia de mineração, desde o bloco 1. Os marcos são os números redondos da rede.</p>
+<div class="grade-2 t-par">
+  <section class="cartao" aria-labelledby="h-graf-titulo">
+    <div class="h-graf-topo">
+      <h3 id="h-graf-titulo" class="t-cartao-titulo">Por dia</h3>
+      <div class="segmentos h-seg" role="group" aria-label="O que mostrar no gráfico">
+        <button type="button" data-medida="blocos" aria-pressed="true">Blocos</button>
+        <button type="button" data-medida="mineradores" aria-pressed="false">Mineradores</button>
+        <button type="button" data-medida="hashrate" aria-pressed="false">Velocidade</button>
+      </div>
+    </div>
+    <div id="h-grafico" class="h-grafico"><p class="suave">—</p></div>
+    <p class="rotulo t-nota" id="h-graf-nota"></p>
+    <ul class="t-linhas h-recordes" id="h-recordes"></ul>
+  </section>
+  <section class="cartao" aria-labelledby="h-marcos-titulo">
+    <h3 id="h-marcos-titulo" class="t-cartao-titulo">Marcos da rede</h3>
+    <ol class="h-marcos" id="h-marcos"></ol>
+  </section>
+</div>
+
+<h2>Números do GRAO</h2>
+<p class="suave">"Na rede" é lido direto do contrato (atualizado a cada minuto); o resto vem dos blocos.</p>
+<section class="cartao t-fluxo" aria-label="Do bloco à carteira">
+  <h3 class="t-cartao-titulo">Do bloco à carteira</h3>
+  <ol class="t-etapas">
+    <li class="t-etapa">
+      <div class="rotulo">Minerado nos blocos</div>
+      <div class="numero" id="n-minerado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-minerado" style="width:0"></div></div>
+      <div class="rotulo">soma do que cada bloco deu</div>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">Registrado e sacável</div>
+      <div class="numero" id="n-registrado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-registrado" style="width:0"></div></div>
+      <div class="rotulo" id="n-registrado-info">na rede</div>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">Sacado</div>
+      <div class="numero" id="n-sacado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-sacado" style="width:0"></div></div>
+      <div class="rotulo" id="n-sacado-info">na rede</div>
+      <a class="rotulo n-link" href="/saques">Ver todos os saques →</a>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">Em circulação</div>
+      <div class="numero" id="n-circulacao">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-circulacao" style="width:0"></div></div>
+      <div class="rotulo">criado pelos saques, menos o queimado</div>
+      <a class="rotulo n-link" href="/livro">Ver o livro de movimentações →</a>
+    </li>
+  </ol>
+  <p class="rotulo t-nota">Valores em GRAO. As barras comparam cada etapa com o total minerado.</p>
+</section>
+
+<div class="grade-2 t-par">
+  <section class="cartao" aria-label="Emissão e ritmo">
+    <h3 class="t-cartao-titulo">Emissão e ritmo</h3>
+    <div class="t-dupla">
+      <div><div class="rotulo">Recompensa do próximo bloco</div><div class="numero" id="n-recompensa">—</div><div class="rotulo">GRAO</div></div>
+      <div><div class="rotulo">Velocidade na última hora</div><div class="numero" id="n-hashrate">—</div><div class="rotulo" id="n-hashrate-info"></div></div>
+    </div>
+    <div class="rotulo" style="margin-top:14px">A recompensa vai caindo devagar</div>
+    <ul class="t-linhas" id="n-proximas"></ul>
+  </section>
+  <section class="cartao" aria-label="Pagamentos com GRAO">
+    <h3 class="t-cartao-titulo">Pagamentos com GRAO</h3>
+    <ul class="t-linhas">
+      <li><span>Queimado em pagamentos</span><strong id="n-queimado">—</strong></li>
+      <li><span>Reciclado para os mineradores</span><strong id="n-reciclado">—</strong></li>
+      <li><span>Caixa do contrato <small class="suave">(esperando saques)</small></span><strong id="n-caixa">—</strong></li>
+    </ul>
+    <p class="rotulo t-nota" id="n-caixa-info">Quem recebe um pagamento pela função <em>pagar</em> pode queimar uma parte e devolver outra aos mineradores. Valores em GRAO.</p>
+  </section>
+</div>
+
+<h2>Registros no contrato</h2>
+<p class="suave">Cada registro grava no contrato a raiz de Merkle de todos os saldos e o hash do último bloco. Clique na transação para ver na rede.</p>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>Quando</th><th class="dir">Blocos</th><th class="dir">Total</th><th>Raiz</th><th>Lista</th><th>Transação</th></tr></thead>
+  <tbody id="t-registros"></tbody>
+</table></div>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>Prova de saque de um endereço</h3>
+  <p class="suave">A prova de Merkle mostra que um saldo está dentro da raiz gravada no contrato. É ela que o contrato confere no saque.</p>
+  <label for="t-prova-end">Endereço</label>
+  <input type="text" id="t-prova-end" placeholder="0x..." spellcheck="false" autocomplete="off">
+  <div class="botoes"><button class="botao secundario" id="t-prova-ver">Ver prova</button></div>
+  <pre class="mono" id="t-prova" style="white-space:pre-wrap;word-break:break-all"></pre>
+</div>
+
+<p>A lista completa do último registro (quem tem direito a quanto) é pública: <a href="/api/registros/ultimo">baixar grao-registro-ultimo.json</a>. Com ela dá para conferir a raiz gravada no contrato e, se o site sair do ar, sacar pela <a href="/saque-emergencia">página de saque de emergência</a>.</p>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>O criador minera como qualquer um</h3>
+  <p class="suave">O criador do GRAO começou com zero, como todo mundo. O endereço dele é <span class="mono" id="t-criador">—</span>, e ele aparece no ranking abaixo, marcado como <strong>criador</strong>.</p>
+</div>
+
+<h2>Últimos blocos <a href="/blocos" style="font-size:.9rem;font-weight:400;margin-left:8px">ver todos os blocos →</a></h2>
+<div class="tabela-rola"><table>
+  <thead><tr><th>Bloco</th><th>Hora</th><th class="dir">Recompensa</th><th class="dir">Mineradores</th><th></th></tr></thead>
+  <tbody id="t-blocos-lista"></tbody>
+</table></div>
+<div id="t-detalhe" class="cartao oculto" style="margin-top:12px"></div>
+
+<h2>Ranking</h2>
+<p class="suave">As medalhas são só por diversão: não dão GRAO a mais nem vantagem nenhuma. Quer aparecer com um nome em vez do 0x…? <a href="/apelido">Escolha seu apelido</a>. Pódio, divisão e filtros na página <a href="/ranking">Ranking</a>.</p>
+<ul class="h-legenda" id="h-legenda"></ul>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>Endereço</th><th>Agora</th><th>Medalhas</th><th class="dir">Blocos</th><th class="dir">Minerado</th><th class="dir">Participação</th></tr></thead>
+  <tbody id="t-ranking"></tbody>
+</table></div>

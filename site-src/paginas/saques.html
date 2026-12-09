@@ -1,0 +1,18 @@
+titulo: Saques — GRAO
+descricao: Todos os saques de GRAO já feitos no contrato do Grão, lidos direto da blockchain da Base.
+scripts: pagina-saques
+---
+<h1>Saques</h1>
+<p class="lead">Todo saque de GRAO já feito no contrato, do mais novo ao mais antigo. A lista é lida direto da blockchain da Base (evento <span class="mono">Sacado</span>); cada linha tem o link da transação para conferir. Compras, vendas e transferências ficam no <a href="/livro">Livro</a>.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Total sacado</div><div class="numero" id="s-total">—</div><div class="rotulo">GRAO</div></div>
+  <div class="cartao"><div class="rotulo">Saques</div><div class="numero" id="s-saques">—</div><div class="rotulo" id="s-lido">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Carteiras que já sacaram</div><div class="numero" id="s-contas">—</div><div class="rotulo"><a href="/carteira">Sacar o seu</a></div></div>
+</div>
+
+<div class="tabela-rola" style="margin-top:14px"><table>
+  <thead><tr><th>Quando</th><th>Carteira</th><th class="dir">Sacou</th><th class="dir so-largo">Total da carteira</th><th>Transação</th></tr></thead>
+  <tbody id="s-lista"><tr><td colspan="5" class="suave">Carregando…</td></tr></tbody>
+</table></div>
+<p class="dica">"Total da carteira" é quanto aquela carteira já sacou somando todos os saques dela até aquele momento. O GRAO de cada um só pode ser sacado para a própria carteira, com a prova do registro.</p>

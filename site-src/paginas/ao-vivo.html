@@ -1,0 +1,88 @@
+titulo: Mineração ao vivo — Grão
+descricao: Veja a mineração do Grão trabalhando: o desafio de cada minuto, os hashes sendo testados, o bloco sendo dividido entre os mineradores e o caminho até o saque.
+scripts: pagina-ao-vivo
+---
+<h1>Mineração ao vivo</h1>
+<p class="lead">O que acontece, passo a passo, enquanto os mineradores trabalham. Os números do desafio, dos blocos e dos registros são os de verdade, do servidor e do contrato.</p>
+
+<section class="cartao av-passo" aria-labelledby="av-t1">
+  <div class="av-num">1</div>
+  <div class="av-corpo">
+    <h2 id="av-t1">O desafio deste minuto</h2>
+    <p>A cada minuto o servidor sorteia um código novo. Todos os mineradores trabalham em cima dele até o minuto acabar.</p>
+    <div class="av-desafio">
+      <div class="av-relogio" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle class="av-anel-fundo" cx="60" cy="60" r="52"/><circle class="av-anel-frente" id="av-anel" cx="60" cy="60" r="52"/></svg>
+        <div class="av-relogio-texto"><strong id="av-segundos">—</strong><span>segundos</span></div>
+      </div>
+      <div class="av-desafio-dados">
+        <div class="rotulo">Bloco que está sendo minerado</div>
+        <div class="numero" id="av-bloco">—</div>
+        <div class="rotulo" style="margin-top:8px">Desafio</div>
+        <div class="mono av-hex" id="av-desafio">—</div>
+        <div class="av-linha-dados">
+          <span><strong id="av-mineradores">—</strong> minerando agora</span>
+          <span><strong id="av-taxa">—</strong> de força total</span>
+          <span><strong id="av-recompensa">—</strong> GRAO no bloco</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t2">
+  <div class="av-num">2</div>
+  <div class="av-corpo">
+    <h2 id="av-t2">Os hashes sendo testados</h2>
+    <p>O minerador junta o desafio, o endereço da carteira e um número qualquer (o <em>nonce</em>), e calcula o SHA-256. O resultado parece aleatório. Quase todos não servem. Quando um começa com zeros suficientes, ele vira uma <strong>share</strong>: a prova de que aquele minerador trabalhou.</p>
+    <p class="av-aviso">Demonstração: estes hashes são calculados agora, no seu navegador, com o desafio de verdade, mas para um endereço de exemplo (0x000…000). Não minera nem conta para ninguém.</p>
+    <div class="av-contadores">
+      <div><div class="rotulo">Hashes testados</div><div class="numero" id="av-testados">0</div></div>
+      <div><div class="rotulo">Shares achadas</div><div class="numero av-ouro" id="av-achadas">0</div></div>
+      <div><div class="rotulo">Velocidade</div><div class="numero" id="av-veloc">—</div></div>
+    </div>
+    <div class="av-fluxo mono" id="av-fluxo" aria-live="off"></div>
+    <div class="av-controles">
+      <button class="botao secundario" id="av-pausar" type="button">Pausar</button>
+      <span class="rotulo">Share nesta demonstração: hash começando com <strong>5 zeros</strong> (20 bits), em média 1 a cada 1.048.576 tentativas. Na rede, o servidor pede mais zeros para quem tem mais força, para cada minerador mandar poucas shares por minuto.</span>
+    </div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t3">
+  <div class="av-num">3</div>
+  <div class="av-corpo">
+    <h2 id="av-t3">O bloco fechando</h2>
+    <p>Quando o minuto acaba, o bloco fecha. A recompensa é dividida entre todos que mandaram shares, na proporção do trabalho de cada um. Cada bloco guarda o hash do anterior, formando uma corrente.</p>
+    <div class="av-bloco-fechado">
+      <svg class="av-pizza" id="av-pizza" viewBox="0 0 120 120" role="img" aria-label="Divisão do último bloco"></svg>
+      <div>
+        <div class="rotulo">Último bloco fechado</div>
+        <div class="numero" id="av-ultimo">—</div>
+        <div class="rotulo" id="av-ultimo-info"></div>
+        <ul class="av-legenda" id="av-legenda"></ul>
+      </div>
+    </div>
+    <div class="rotulo" style="margin-top:16px">A corrente dos últimos blocos (toque num bloco para ver os detalhes)</div>
+    <div class="av-corrente" id="av-corrente"></div>
+    <div class="g-bloco-msg" id="av-mensagem"></div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t4">
+  <div class="av-num">4</div>
+  <div class="av-corpo">
+    <h2 id="av-t4">O caminho até o saque</h2>
+    <p>Os blocos se acumulam no servidor. De tempos em tempos (hoje, a cada 4 horas) o total de todo mundo é registrado no contrato. Cada registro espera <strong>500 blocos</strong> (8 horas e 20 minutos) antes de valer. Nesse tempo, um registro falso pode ser cancelado. Depois disso, o GRAO fica disponível para saque.</p>
+    <ol class="av-caminho">
+      <li><span class="av-etapa">Minerado</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa">Registrado</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa">Esperando 500 blocos</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa av-etapa-ok">Disponível para saque</span></li>
+    </ol>
+    <div class="av-espera" id="av-espera"><div class="rotulo">Blocos esperando o próximo registro</div><div class="numero" id="av-espera-blocos">—</div><div class="rotulo" id="av-espera-quando"></div></div>
+    <div id="av-registros" class="av-registros"></div>
+  </div>
+</section>
+
+<p style="margin-top:24px"><a class="botao" href="/minerar">Começar a minerar</a> <a class="botao secundario" href="/blocos">Ver todos os blocos</a></p>

@@ -1,0 +1,49 @@
+titulo: Apelido no ranking — GRAO
+descricao: Queime GRAO e troque o seu endereço por um nome no ranking, no explorador e no Ao vivo do Grão.
+scripts: pagina-apelido
+---
+<h1>Apelido no ranking</h1>
+<p class="lead">Troque o seu endereço (0x…) por um nome. Ele aparece no ranking da Transparência, no explorador de blocos e no Ao vivo, para todo mundo ver quem está minerando.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Preço</div><div class="numero" id="n-preco">—</div><div class="rotulo">GRAO, 100% queimados</div></div>
+  <div class="cartao"><div class="rotulo">Seu nome agora</div><div class="numero" id="n-atual" style="font-size:1.4rem">—</div><div class="rotulo" id="n-atual-sub">conecte a carteira para ver</div></div>
+  <div class="cartao"><div class="rotulo">Mineradores com nome</div><div class="numero" id="n-total">—</div><div class="rotulo">cada nome é único</div></div>
+</div>
+
+<section class="cartao" style="margin-top:14px" aria-labelledby="n-escolher">
+  <h2 id="n-escolher" class="t-cartao-titulo">Escolha o nome</h2>
+  <label for="n-nome">Nome (de <span id="n-min">3</span> a <span id="n-max">20</span> caracteres)</label>
+  <input id="n-nome" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Ex.: Fazenda do Zé 🌾">
+  <p class="g-status" id="n-livre" aria-live="polite"></p>
+
+  <div class="g-previa">
+    <div class="rotulo">Como vai aparecer no ranking</div>
+    <div class="cartao n-previa"><span class="g-nome"><span class="g-nome-texto" id="n-previa-nome">…</span><span class="mono g-nome-end" id="n-previa-end"> 0x…</span></span></div>
+    <p class="g-aviso-revisao oculto" id="n-aviso-revisao">Esse nome tem link, número longo ou endereço. O GRAO é queimado na hora, mas o nome <strong>só aparece depois de aprovado</strong> pelo moderador.</p>
+  </div>
+
+  <div class="botoes">
+    <button class="botao secundario" id="n-conectar">Conectar carteira</button>
+    <button class="botao oculto" id="n-gravar">🔥 Queimar e usar este nome</button>
+  </div>
+  <p class="suave" id="n-saldo"></p>
+  <p id="n-status" class="g-status" aria-live="polite"></p>
+  <p class="dica">Conecte a <strong>mesma carteira em que você minera</strong>: o nome vale para o endereço que pagar. Precisa de GRAO já sacado nela e alguns centavos de ETH para a taxa. Ainda não tem GRAO? <a href="/minerar">Minere</a> e saque em <a href="/carteira">Minha carteira</a>.</p>
+</section>
+
+<details class="cartao" style="margin-top:14px">
+  <summary>Regras e como funciona</summary>
+  <ul class="suave">
+    <li>O pagamento usa a função <span class="mono">pagar</span> do contrato com <strong>100% de queima</strong>: o GRAO some para sempre, não vai para ninguém (nem para o criador).</li>
+    <li>O nome vai colado no fim dos dados da transação e o código do pedido é <span class="mono">keccak256("GRAO-NOME:" + nome)</span>. Qualquer um confere na blockchain quem pagou por qual nome.</li>
+    <li>O nome vale para o endereço que pagou. Quer trocar? É só pagar de novo com o nome novo; o antigo fica livre para outra pessoa.</li>
+    <li>Cada nome é de uma pessoa só. Maiúsculas, acentos, espaços, pontos, traços e sublinhados não contam na comparação ("Zé Grão" e "ze_grao" são o mesmo nome). Quem pagar primeiro fica com ele.</li>
+    <li>Pode: letras de qualquer língua, números, espaço, . _ - e emoji. Não pode: parecer endereço (0x…), nem usar palavras como criador, fundador, admin, moderador, oficial ou suporte.</li>
+    <li>Nome com link, e-mail, endereço de carteira ou número longo <strong>espera aprovação</strong>. Nome ofensivo ou que imite outra pessoa é <strong>escondido</strong> pelo moderador, e o GRAO queimado não volta.</li>
+    <li>Se o pagamento for recusado (nome em uso, abaixo do preço, nome fora das regras), o GRAO queimado também não volta. Por isso a página confere o nome antes de você pagar: use sempre este botão.</li>
+  </ul>
+</details>
+
+<h2>Mineradores com nome</h2>
+<div id="n-lista" class="g-lista"><p class="suave">Carregando…</p></div>

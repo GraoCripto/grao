@@ -1,0 +1,52 @@
+titulo: How GRAO works
+descricao: The rules of Grão (GRAO): 1-minute blocks that sleep, shared rewards, smooth reduction, 10 billion maximum, burning and recycling.
+scripts: pagina-como-funciona
+---
+<h1>How it works</h1>
+<p class="lead">All the rules are written in the contract, which is public. Not even the creator can change them or create GRAO outside of them.</p>
+
+<h2>The one-minute block</h2>
+<div class="grade-2">
+  <div class="cartao"><h3>Every minute is a round</h3><p class="suave">At the start of every minute there is a new challenge. Miners look for numbers that, together with the challenge and their address, produce a hash starting with several zeros. Each hit is a <em>share</em>, the proof that you worked.</p></div>
+  <div class="cartao"><h3>The reward is split</h3><p class="suave">When the minute ends, the block reward is split among everyone who sent shares, in proportion to each one's effort. Whoever did 10% of the work gets 10% of the block.</p></div>
+  <div class="cartao"><h3>Nobody mining? The coin sleeps</h3><p class="suave">If nobody mines in a minute, that block does not exist. Nothing is created and nothing is lost: when someone comes back, the next block comes out, with the reward exactly where it stopped.</p></div>
+  <div class="cartao"><h3>Your share only works for you</h3><p class="suave">Your address is part of the hash. If someone copies your share, it is useless for their account.</p></div>
+</div>
+
+<h2>The emission curve</h2>
+<p>The first block pays <strong>~6,594 GRAO</strong>. Each block pays a tiny bit less than the one before (0.000066% less), so the reward <strong>halves every 1,051,200 blocks</strong>, about 2 years if every minute is mined. Adding up all blocks, forever, the total gets close to <strong>10 billion and never goes beyond it</strong>. There is no tail emission.</p>
+<div class="cartao">
+  <svg id="grafico-curva" viewBox="0 0 640 260" role="img" aria-label="Chart: total GRAO issued and reward per block over the years"></svg>
+  <p class="rotulo" style="margin-top:8px">Solid line: total issued (left scale). Dashed line: reward per block. The axis assumes every minute is mined; if the coin sleeps, the curve moves more slowly.</p>
+</div>
+<div class="tabela-rola" style="margin-top:14px"><table>
+  <thead><tr><th>Block</th><th>Time, if nobody stops</th><th class="dir">Reward per block</th><th class="dir">Total issued</th></tr></thead>
+  <tbody id="tabela-curva"></tbody>
+</table></div>
+
+<h2>Where the GRAO in your balance comes from</h2>
+<ol class="passos">
+  <li><h3>You mine</h3><p class="suave">Shares go to the verification server, which checks each one and records your effort. That is free.</p></li>
+  <li><h3>Registration and confirmation</h3><p class="suave">From time to time (currently every 4 hours), each address's accumulated total is proposed to the contract, in a summary called a <em>Merkle root</em>. The registration only becomes valid 500 blocks (8 hours and 20 minutes) later: during that time anyone can check it on <a href="/en/conferir">/conferir</a>, and a fake registration can be cancelled before it allows any withdrawal.</p></li>
+  <li><h3>You withdraw</h3><p class="suave">Whenever you want, you request the withdrawal with your wallet and the contract checks the proof and sends the GRAO. It costs a few cents of network fee.</p></li>
+</ol>
+<div class="aviso"><strong>The lock that protects everyone:</strong> before accepting a registration, the contract checks two things. First, that there are no more blocks than minutes since launch. Second, that the distributed total does not exceed the curve. Neither the server, nor the creator, nor someone who breaks into the server can create GRAO beyond that. The worst the server can do is split wrongly, and every split is public on the <a href="/en/transparencia">transparency</a> page.</div>
+
+<h2>Paying with GRAO: the seller chooses the split</h2>
+<p>When someone pays an order with GRAO (see <a href="/en/onde-usar">where to use</a>), each selling website chooses how the amount is split among three destinations:</p>
+<ul>
+  <li><strong>To the seller:</strong> the website receives the GRAO, like any payment.</li>
+  <li><strong>Burned:</strong> destroyed forever. The total GRAO in existence goes down and nobody can recover it.</li>
+  <li><strong>To the miners:</strong> goes to a pool inside the contract and is split, at the next registration, among the miners. That comes <em>on top of</em> the block rewards, without creating new GRAO.</li>
+</ul>
+<p>Websites connected to GRAO use part to burn and part for the miners, which makes GRAO scarcer and pays miners more. A partner website can keep 100% and can also receive GRAO by a plain transfer. The split of every payment is recorded on the blockchain, and anyone can check it.</p>
+
+<h2>Technical numbers</h2>
+<div class="tabela-rola"><table><tbody>
+  <tr><th>Network</th><td>Base (Ethereum layer 2), standard ERC-20 token</td></tr>
+  <tr><th>Symbol and decimals</th><td>GRAO, 18 decimals</td></tr>
+  <tr><th>Proof of work</th><td class="mono">sha256(challenge ‖ address ‖ nonce) with N leading zero bits</td></tr>
+  <tr><th>Weight of a share</th><td>2<sup>(difficulty − minimum)</sup>: harder shares are worth more, so fast machines send fewer requests</td></tr>
+  <tr><th>Total up to block n</th><td class="mono">10,000,000,000 × (1 − 2<sup>−n / 1,051,200</sup>)</td></tr>
+  <tr><th>Contract</th><td class="mono" data-contrato>—</td></tr>
+</tbody></table></div>

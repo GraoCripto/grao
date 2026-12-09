@@ -1,0 +1,32 @@
+// Configuração por variáveis de ambiente (arquivo .env carregado pelo processo que sobe o servidor).
+const env = process.env;
+
+function obrigatorio(nome) {
+  const v = env[nome];
+  if (!v) throw new Error(`variável ${nome} não definida`);
+  return v;
+}
+
+export const config = {
+  porta: Number(env.PORTA || 3040),
+  host: env.HOST || '127.0.0.1',
+  banco: env.BANCO || './dados/grao.db',
+  segredo: obrigatorio('SEGREDO'), // semente dos desafios; nunca publicar
+  inicio: Number(obrigatorio('INICIO')), // unix (s), igual ao `inicio` do contrato
+  dificMin: Number(env.DIFIC_MIN || 16), // bits mínimos de uma share
+  graca: Number(env.GRACA_S || 10), // segundos para aceitar shares do minuto que acabou
+  rpc: env.RPC_URL || '',
+  // a RPC pública oficial da Base (mainnet.base.org) recusa eth_getLogs; os eventos vêm de outra RPC
+  rpcEventos: env.RPC_EVENTOS || env.RPC_URL || '',
+  contrato: (env.CONTRATO || '').toLowerCase(),
+  chavePublicador: env.CHAVE_PUBLICADOR || '',
+  chainId: Number(env.CHAIN_ID || 8453),
+  publicarACadaMin: Number(env.PUBLICAR_A_CADA_MIN || 1440),
+  confirmacoes: Number(env.CONFIRMACOES || 3), // blocos da rede até o registro contar como feito
+  reciboTimeoutS: Number(env.RECIBO_TIMEOUT_S || 300), // depois disso a publicação fica pendente
+  esperaPendenteS: Number(env.ESPERA_PENDENTE_S || 900), // pendente sem sinal na rede por tanto tempo é descartada
+  desdeBloco: BigInt(env.DESDE_BLOCO || 0), // bloco da rede onde o contrato nasceu (para ler eventos)
+  criador: (env.CRIADOR || '').toLowerCase(), // endereço do criador, mostrado na transparência
+  siteDir: env.SITE_DIR || '', // em produção o nginx serve o site; localmente o próprio servidor serve
+  limitePorMinuto: Number(env.LIMITE_POR_MINUTO || 120), // pedidos por IP por minuto
+};

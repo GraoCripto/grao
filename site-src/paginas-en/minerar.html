@@ -1,0 +1,115 @@
+titulo: Mine GRAO
+descricao: Mine Grão (GRAO) in your browser, in light mode, or download the desktop miner for Windows, Linux and Mac.
+scripts: pagina-minerar
+---
+<section class="mina-hero">
+  <div>
+    <span class="sobretitulo">Browser mining</span>
+    <h1>Mine GRAO</h1>
+    <p class="lead">Choose where your GRAO goes, the intensity, and click mine. You can close the page whenever you want: what you already mined is kept.</p>
+  </div>
+  <div class="hero-vivo" aria-live="polite">
+    <div><span class="hero-rotulo">Current block</span><strong id="m-h-bloco">—</strong></div>
+    <div><span class="hero-rotulo">Mining now</span><strong id="m-h-mineradores">—</strong></div>
+    <div><span class="hero-rotulo">Block reward</span><strong id="m-h-recompensa">—</strong></div>
+  </div>
+</section>
+
+<div class="passos-mina">
+  <div class="cartao passo-cartao">
+    <div class="passo-titulo"><span class="passo-num">1</span><h3>Where your GRAO goes</h3></div>
+    <div id="m-sem-conta">
+      <label for="m-endereco">Your wallet address (MetaMask or another, Base network)</label>
+      <div class="campo-acao">
+        <input type="text" id="m-endereco" placeholder="0x…" autocomplete="off" spellcheck="false">
+        <button class="botao" id="m-usar">Use</button>
+      </div>
+      <p class="erro-texto oculto" id="m-endereco-erro">This address does not look valid. It starts with 0x and has 42 characters.</p>
+      <p class="dica">The address is shown at the top of MetaMask and starts with <span class="mono">0x</span>. You will never be asked for a password, key or your 12 words.</p>
+      <div class="separador"><span>or</span></div>
+      <button class="botao secundario largo" id="m-sem-carteira">Start without a wallet</button>
+      <p class="dica">The browser creates a <strong>temporary identity</strong>, which keeps what you mine until you link it to a real wallet.</p>
+    </div>
+    <div id="m-com-conta" class="oculto">
+      <div class="conta-chip">
+        <span class="conta-avatar" id="m-avatar" aria-hidden="true"></span>
+        <div class="conta-texto">
+          <span class="conta-selo" id="m-selo-conta">Your wallet</span>
+          <span class="mono conta-endereco" id="m-conta" title=""></span>
+        </div>
+        <button class="botao-icone" id="m-copiar" title="Copy address" aria-label="Copy address">⧉</button>
+      </div>
+      <p class="conta-aviso" id="m-tipo-conta"></p>
+      <button class="botao secundario" id="m-trocar">Change address</button>
+    </div>
+  </div>
+
+  <div class="cartao passo-cartao">
+    <div class="passo-titulo"><span class="passo-num">2</span><h3>Intensity</h3></div>
+    <div class="opcoes-modo" role="group" aria-label="Intensity">
+      <button data-modo="leve" aria-pressed="true"><span class="modo-icone">🍃</span><strong>Light</strong><small>barely noticeable</small></button>
+      <button data-modo="medio" aria-pressed="false"><span class="modo-icone">⚙️</span><strong>Medium</strong><small>balanced</small></button>
+      <button data-modo="maximo" aria-pressed="false"><span class="modo-icone">🔥</span><strong>Max</strong><small>full power</small></button>
+    </div>
+    <p class="dica" id="m-modo-desc"></p>
+    <p class="dica oculto" id="m-celular"></p>
+  </div>
+</div>
+
+<div class="passo-titulo passo-solto"><span class="passo-num">3</span><h3>Mine</h3></div>
+<div class="painel-mina">
+  <div class="painel-topo">
+    <div class="painel-saldo">
+      <div class="painel-rotulo">You have mined</div>
+      <div class="painel-valor"><span id="m-minerado">0</span> <small>GRAO</small></div>
+      <div class="painel-estado"><span class="pulso" id="m-pulso"></span><span id="m-status">Stopped</span></div>
+    </div>
+    <div class="painel-acao">
+      <div class="anel" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle class="anel-fundo" cx="60" cy="60" r="52"/><circle class="anel-frente" id="m-anel" cx="60" cy="60" r="52"/></svg>
+        <div class="anel-texto"><span id="m-tempo">—</span><small>next block</small></div>
+      </div>
+      <button class="botao botao-minerar" id="m-iniciar" disabled>⛏ Mine</button>
+    </div>
+  </div>
+  <div class="painel-numeros">
+    <div><span class="painel-icone">⚡</span><div class="painel-rotulo">Speed</div><div class="painel-num" id="m-taxa">—</div></div>
+    <div><span class="painel-icone">◆</span><div class="painel-rotulo">Shares this minute</div><div class="painel-num" id="m-shares">0</div></div>
+  </div>
+  <p class="aviso erro oculto" id="m-erro"></p>
+</div>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>Your performance</h3>
+  <div class="ganhos">
+    <div class="ganho"><div class="rotulo">Last hour</div><div class="numero" id="m-hora-ganho">—</div><div class="rotulo" id="m-hora-info"></div></div>
+    <div class="ganho"><div class="rotulo">Last 24 hours</div><div class="numero" id="m-dia-ganho">—</div><div class="rotulo" id="m-dia-info"></div></div>
+    <div class="ganho"><div class="rotulo">Average per block (24h)</div><div class="numero" id="m-media">—</div><div class="rotulo" id="m-media-info"></div></div>
+    <div class="ganho ganho-contrato"><div class="rotulo">Registered in the contract</div><div class="numero" id="m-sacavel">—</div><div class="rotulo" id="m-sacavel-info"></div></div>
+  </div>
+  <h3 style="margin-top:22px">Your latest blocks</h3>
+  <div class="tabela-rola"><table class="tabela-blocos">
+    <thead><tr><th>Block</th><th class="so-largo">Time</th><th class="dir so-largo">Block reward</th><th class="dir so-largo">Your hashes</th><th class="dir">Your share</th><th class="dir so-largo">Miners</th><th class="dir">You earned</th><th>Status</th></tr></thead>
+    <tbody id="m-ultimos"><tr><td colspan="8" class="vazio">⛏ Blocks show up here one minute after you start.</td></tr></tbody>
+  </table></div>
+  <div class="botoes oculto" id="m-mais-caixa"><button class="botao secundario" id="m-mais">Show more blocks</button></div>
+</div>
+
+<section class="baixar">
+  <div class="baixar-texto">
+    <span class="sobretitulo">Desktop</span>
+    <h2>Want to mine with the page closed?</h2>
+    <p>The miner for Windows, Linux and Mac runs at low priority and only needs the address to send the GRAO to. It is open source and speaks English.</p>
+    <ol class="baixar-passos">
+      <li>Install <a href="https://nodejs.org" rel="noopener">Node.js</a> (only once).</li>
+      <li>Download and unzip the miner.</li>
+      <li>On Windows, double-click <span class="mono">minerar.bat</span>. On Linux and Mac, open a terminal in the folder and run <span class="mono">./minerar.sh</span>.</li>
+      <li>Paste your address and choose the intensity. Next time it remembers.</li>
+    </ol>
+    <p class="dica">Read <span class="mono">README.txt</span> inside the zip for the options (for example <span class="mono">./minerar.sh 0xYOUR_ADDRESS medium</span>).</p>
+  </div>
+  <div class="baixar-acao">
+    <a class="botao botao-grande" href="/download/graominer.zip">⬇ Download miner</a>
+    <span class="dica">.zip · 10 KB · Windows, Linux and Mac</span>
+  </div>
+</section>

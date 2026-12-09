@@ -1,0 +1,88 @@
+titulo: Live mining — Grão
+descricao: Watch Grão mining at work: each minute's challenge, hashes being tested, the block being split among miners and the path to withdrawal.
+scripts: pagina-ao-vivo
+---
+<h1>Live mining</h1>
+<p class="lead">What happens, step by step, while the miners work. The challenge, block and registration numbers are the real ones, from the server and the contract.</p>
+
+<section class="cartao av-passo" aria-labelledby="av-t1">
+  <div class="av-num">1</div>
+  <div class="av-corpo">
+    <h2 id="av-t1">This minute's challenge</h2>
+    <p>Every minute the server draws a new code. All miners work on it until the minute ends.</p>
+    <div class="av-desafio">
+      <div class="av-relogio" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle class="av-anel-fundo" cx="60" cy="60" r="52"/><circle class="av-anel-frente" id="av-anel" cx="60" cy="60" r="52"/></svg>
+        <div class="av-relogio-texto"><strong id="av-segundos">—</strong><span>seconds</span></div>
+      </div>
+      <div class="av-desafio-dados">
+        <div class="rotulo">Block being mined</div>
+        <div class="numero" id="av-bloco">—</div>
+        <div class="rotulo" style="margin-top:8px">Challenge</div>
+        <div class="mono av-hex" id="av-desafio">—</div>
+        <div class="av-linha-dados">
+          <span><strong id="av-mineradores">—</strong> mining now</span>
+          <span><strong id="av-taxa">—</strong> total power</span>
+          <span><strong id="av-recompensa">—</strong> GRAO in the block</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t2">
+  <div class="av-num">2</div>
+  <div class="av-corpo">
+    <h2 id="av-t2">Hashes being tested</h2>
+    <p>The miner joins the challenge, the wallet address and any number (the <em>nonce</em>), and computes SHA-256. The result looks random. Almost all of them are useless. When one starts with enough zeros, it becomes a <strong>share</strong>: the proof that the miner worked.</p>
+    <p class="av-aviso">Demo: these hashes are computed right now, in your browser, with the real challenge, but for a sample address (0x000…000). It does not mine and does not count for anyone.</p>
+    <div class="av-contadores">
+      <div><div class="rotulo">Hashes tested</div><div class="numero" id="av-testados">0</div></div>
+      <div><div class="rotulo">Shares found</div><div class="numero av-ouro" id="av-achadas">0</div></div>
+      <div><div class="rotulo">Speed</div><div class="numero" id="av-veloc">—</div></div>
+    </div>
+    <div class="av-fluxo mono" id="av-fluxo" aria-live="off"></div>
+    <div class="av-controles">
+      <button class="botao secundario" id="av-pausar" type="button">Pause</button>
+      <span class="rotulo">Share in this demo: a hash starting with <strong>5 zeros</strong> (20 bits), on average 1 in 1,048,576 tries. On the network, the server asks for more zeros from more powerful miners, so each miner sends only a few shares per minute.</span>
+    </div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t3">
+  <div class="av-num">3</div>
+  <div class="av-corpo">
+    <h2 id="av-t3">The block closing</h2>
+    <p>When the minute ends, the block closes. The reward is split among everyone who sent shares, in proportion to each one's work. Each block stores the previous block's hash, forming a chain.</p>
+    <div class="av-bloco-fechado">
+      <svg class="av-pizza" id="av-pizza" viewBox="0 0 120 120" role="img" aria-label="Split of the latest block"></svg>
+      <div>
+        <div class="rotulo">Latest closed block</div>
+        <div class="numero" id="av-ultimo">—</div>
+        <div class="rotulo" id="av-ultimo-info"></div>
+        <ul class="av-legenda" id="av-legenda"></ul>
+      </div>
+    </div>
+    <div class="rotulo" style="margin-top:16px">The chain of the latest blocks (tap a block to see the details)</div>
+    <div class="av-corrente" id="av-corrente"></div>
+    <div class="g-bloco-msg" id="av-mensagem"></div>
+  </div>
+</section>
+
+<section class="cartao av-passo" aria-labelledby="av-t4">
+  <div class="av-num">4</div>
+  <div class="av-corpo">
+    <h2 id="av-t4">The path to withdrawal</h2>
+    <p>Blocks pile up on the server. From time to time (currently every 4 hours) everyone's total is registered in the contract. Each registration waits <strong>500 blocks</strong> (8 hours and 20 minutes) before it becomes valid. During that time, a fake registration can be cancelled. After that, the GRAO is available to withdraw.</p>
+    <ol class="av-caminho">
+      <li><span class="av-etapa">Mined</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa">Registered</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa">Waiting 500 blocks</span><span class="av-seta" aria-hidden="true">→</span></li>
+      <li><span class="av-etapa av-etapa-ok">Available to withdraw</span></li>
+    </ol>
+    <div class="av-espera" id="av-espera"><div class="rotulo">Blocks waiting for the next registration</div><div class="numero" id="av-espera-blocos">—</div><div class="rotulo" id="av-espera-quando"></div></div>
+    <div id="av-registros" class="av-registros"></div>
+  </div>
+</section>
+
+<p style="margin-top:24px"><a class="botao" href="/en/minerar">Start mining</a> <a class="botao secundario" href="/en/blocos">See all blocks</a></p>

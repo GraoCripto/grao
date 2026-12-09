@@ -1,0 +1,64 @@
+titulo: Grão — a cripto que você minera de grão em grão
+descricao: Uma moeda que você minera pelo navegador, sem forçar o computador e sem pagar nada para minerar. Lançamento justo, sem pré-mine.
+scripts: pagina-inicio
+---
+<section class="heroi">
+  <div>
+    <span class="heroi-selo">De grão em grão</span>
+    <h1>Uma moeda que você minera sem forçar o computador.</h1>
+    <p class="lead">O Grão (GRAO) nasce só de mineração: ninguém começou com nada, nem o criador. A cada minuto, quem estiver minerando divide a recompensa daquele minuto. Pode ser pelo navegador, no modo leve, enquanto você faz outra coisa.</p>
+    <div class="botoes">
+      <a class="botao botao-grande" href="/minerar">⛏ Começar a minerar</a>
+      <a class="botao secundario botao-grande" href="/como-funciona">Entender como funciona</a>
+    </div>
+  </div>
+  <aside class="preco-cartao" aria-label="Preço do GRAO">
+    <div class="preco-topo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="rgba(252,215,125,.14)"/><ellipse cx="16" cy="16" rx="7" ry="10.5" transform="rotate(30 16 16)" fill="#e8a33a"/><path d="M12 23 C 15 18, 17 14, 21 9" stroke="#fff4dc" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Preço do GRAO na pool</span></div>
+    <div class="preco-valor" id="p-valor">—</div>
+    <div class="preco-sub" id="p-sub">lendo a pool…</div>
+    <div class="preco-linhas">
+      <span>1 milhão de GRAO</span><span id="p-milhao">—</span>
+      <span>1 ETH compra</span><span id="p-por-eth">—</span>
+      <span>GRAO na pool</span><span id="p-na-pool">—</span>
+    </div>
+    <a class="botao botao-uniswap" id="p-negociar" href="https://app.uniswap.org/" target="_blank" rel="noopener">Negociar na Uniswap ↗</a>
+    <div class="preco-links"><a id="p-pool" href="https://app.uniswap.org/" target="_blank" rel="noopener">Ver a pool</a><a href="/livro">Ver as negociações</a></div>
+  </aside>
+</section>
+
+<section class="estat-grade" aria-label="Números do GRAO ao vivo">
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg></div><div class="estat-valor" id="i-mercado">—</div><div class="estat-rotulo">Valor de mercado</div><div class="estat-extra" id="i-mercado-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6"/><path d="M15.5 9.5a6 6 0 1 1-6 6"/></svg></div><div class="estat-valor" id="i-circulacao">—</div><div class="estat-rotulo">GRAO em circulação</div><div class="estat-extra" id="i-circulacao-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 20 10"/><path d="M17 7 6 18l-2 2"/><path d="M9 3c4 0 8 2 12 8"/></svg></div><div class="estat-valor" id="i-emitido">—</div><div class="estat-rotulo">GRAO já minerado</div><div class="barra-emissao" aria-hidden="true"><div id="i-barra" style="width:0"></div></div><div class="estat-extra" id="i-emitido-extra"></div></div>
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8c3 0 6 0 6-1.5S14 4 12 8"/></svg></div><div class="estat-valor" id="i-recompensa">—</div><div class="estat-rotulo">GRAO por minuto, dividido</div><div class="estat-extra" id="i-recompensa-extra">recompensa do próximo bloco</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg></div><div class="estat-valor" id="i-agora">—</div><div class="estat-rotulo">Minerando agora</div><div class="estat-extra" id="i-agora-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><div class="estat-valor" id="i-velocidade">—</div><div class="estat-rotulo">Velocidade da rede</div><div class="estat-extra" id="i-velocidade-extra">hashes por segundo, somando todos</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg></div><div class="estat-valor" id="i-blocos">—</div><div class="estat-rotulo">Blocos minerados</div><div class="estat-extra" id="i-blocos-extra">um por minuto com mineração</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></div><div class="estat-valor" id="i-carteiras">—</div><div class="estat-rotulo">Carteiras com GRAO</div><div class="estat-extra" id="i-carteiras-extra"></div></div>
+</section>
+
+<section class="cartao negociar">
+  <div class="negociar-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4M3 8l4-4 4 4"/><path d="M17 8v12M21 16l-4 4-4-4"/></svg></div>
+  <div>
+    <h2>Comprar ou vender GRAO</h2>
+    <p class="suave">Existe uma pool ETH/GRAO na Uniswap, na rede Base. Qualquer pessoa troca ETH por GRAO ou GRAO por ETH, direto da própria carteira, sem cadastro. A pool ainda é pequena: o preço pode mudar muito com uma única troca.</p>
+  </div>
+  <a class="botao" id="n-negociar" href="https://app.uniswap.org/" target="_blank" rel="noopener">Abrir a Uniswap ↗</a>
+</section>
+
+<h2>Comece em 3 passos</h2>
+<ol class="passos">
+  <li><h3>Abra o minerador</h3><p class="suave">Sem cadastro e sem instalar nada. Funciona no computador e no celular.</p></li>
+  <li><h3>Clique em minerar</h3><p class="suave">No modo leve, ele usa só um pedaço de um núcleo. Você quase não percebe.</p></li>
+  <li><h3>Veja os grãos chegando</h3><p class="suave">A cada minuto, a recompensa é dividida entre todo mundo que minerou. Você sempre ganha alguma coisa.</p></li>
+</ol>
+
+<h2>O que torna o GRAO diferente</h2>
+<div class="grade-2">
+  <div class="cartao"><h3>Lançamento justo</h3><p class="suave">Zero em circulação no início, sem pré-mine e sem moedas guardadas para o criador. Quem quiser ter GRAO minera, inclusive o criador.</p></div>
+  <div class="cartao"><h3>Todo mundo ganha em todo bloco</h3><p class="suave">Não é loteria de "quem acha leva tudo". A recompensa de cada minuto é dividida pelo esforço de cada um. Computador fraco ganha pouco, mas ganha sempre.</p></div>
+  <div class="cartao"><h3>Minerar é grátis</h3><p class="suave">Você não paga taxa para minerar. Só paga uns centavos na rede quando decide sacar para a sua carteira, quantas vezes quiser e sem valor mínimo.</p></div>
+  <div class="cartao"><h3>Limite de 10 bilhões, para sempre</h3><p class="suave">A recompensa diminui um pouquinho a cada bloco e cai pela metade a cada ~1 milhão de blocos. O contrato impede que alguém crie GRAO por fora, inclusive o criador.</p></div>
+</div>
+
+<div class="aviso" style="margin-top:28px"><strong>Sem promessa:</strong> o GRAO é um projeto experimental. Ele não é investimento e pode nunca valer nada. Minere por curiosidade, não por dinheiro.</div>

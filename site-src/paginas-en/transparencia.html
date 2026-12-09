@@ -1,0 +1,144 @@
+titulo: Transparency — GRAO
+descricao: Live blocks, miner ranking, milestones, registrations in the contract and how much the creator mined.
+scripts: pagina-transparencia
+---
+<h1>Transparency</h1>
+<p class="lead">Everything the verification server does is public here: every block, who mined, how much each one earned and every registration made in the contract.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Blocks closed</div><div class="numero" id="t-blocos">—</div><div class="rotulo">one per minute with mining</div></div>
+  <div class="cartao"><div class="rotulo">Miners in the last 24h</div><div class="numero" id="t-24h">—</div><div class="rotulo" id="t-agora">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Network speed now</div><div class="numero" id="t-taxa">—</div><div class="rotulo">hashes per second, all miners together</div></div>
+</div>
+
+<section class="cartao t-registros" aria-labelledby="t-reg-titulo">
+  <h2 id="t-reg-titulo" class="t-reg-titulo">Registration status</h2>
+  <div class="t-reg-grade">
+    <div class="t-reg-vigor">
+      <div class="rotulo">Valid (you can withdraw)</div>
+      <div class="numero" id="t-epoca">—</div>
+      <div class="t-reg-info" id="t-epoca-info"></div>
+    </div>
+    <div class="t-reg-fila">
+      <div class="rotulo">Waiting for the 500 blocks</div>
+      <div id="t-fila"><p class="t-reg-info">—</p></div>
+    </div>
+  </div>
+</section>
+<p class="aviso">You don't have to believe this page: <a href="/en/conferir"><strong>check it yourself</strong></a>. The verification redoes, in your browser, every block and the split, and compares them with what is stored in the contract. What the system does <em>not</em> guarantee is in <a href="/en/limitacoes">Limitations</a>.</p>
+
+<h2>The story of GRAO</h2>
+<p class="suave">Every day of mining, since block 1. Milestones are the network's round numbers.</p>
+<div class="grade-2 t-par">
+  <section class="cartao" aria-labelledby="h-graf-titulo">
+    <div class="h-graf-topo">
+      <h3 id="h-graf-titulo" class="t-cartao-titulo">By day</h3>
+      <div class="segmentos h-seg" role="group" aria-label="What the chart shows">
+        <button type="button" data-medida="blocos" aria-pressed="true">Blocks</button>
+        <button type="button" data-medida="mineradores" aria-pressed="false">Miners</button>
+        <button type="button" data-medida="hashrate" aria-pressed="false">Speed</button>
+      </div>
+    </div>
+    <div id="h-grafico" class="h-grafico"><p class="suave">—</p></div>
+    <p class="rotulo t-nota" id="h-graf-nota"></p>
+    <ul class="t-linhas h-recordes" id="h-recordes"></ul>
+  </section>
+  <section class="cartao" aria-labelledby="h-marcos-titulo">
+    <h3 id="h-marcos-titulo" class="t-cartao-titulo">Network milestones</h3>
+    <ol class="h-marcos" id="h-marcos"></ol>
+  </section>
+</div>
+
+<h2>GRAO in numbers</h2>
+<p class="suave">"On chain" is read straight from the contract (updated every minute); the rest comes from the blocks.</p>
+<section class="cartao t-fluxo" aria-label="From block to wallet">
+  <h3 class="t-cartao-titulo">From block to wallet</h3>
+  <ol class="t-etapas">
+    <li class="t-etapa">
+      <div class="rotulo">Mined in blocks</div>
+      <div class="numero" id="n-minerado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-minerado" style="width:0"></div></div>
+      <div class="rotulo">sum of all block rewards</div>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">Registered and withdrawable</div>
+      <div class="numero" id="n-registrado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-registrado" style="width:0"></div></div>
+      <div class="rotulo" id="n-registrado-info">on chain</div>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">Withdrawn</div>
+      <div class="numero" id="n-sacado">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-sacado" style="width:0"></div></div>
+      <div class="rotulo" id="n-sacado-info">on chain</div>
+      <a class="rotulo n-link" href="/en/saques">See all withdrawals →</a>
+    </li>
+    <li class="t-etapa">
+      <div class="rotulo">In circulation</div>
+      <div class="numero" id="n-circulacao">—</div>
+      <div class="av-barra"><div class="av-barra-cheia" id="n-barra-circulacao" style="width:0"></div></div>
+      <div class="rotulo">created by withdrawals, minus burned</div>
+      <a class="rotulo n-link" href="/en/livro">See the ledger of movements →</a>
+    </li>
+  </ol>
+  <p class="rotulo t-nota">Amounts in GRAO. The bars compare each step with the total mined.</p>
+</section>
+
+<div class="grade-2 t-par">
+  <section class="cartao" aria-label="Emission and pace">
+    <h3 class="t-cartao-titulo">Emission and pace</h3>
+    <div class="t-dupla">
+      <div><div class="rotulo">Next block reward</div><div class="numero" id="n-recompensa">—</div><div class="rotulo">GRAO</div></div>
+      <div><div class="rotulo">Speed in the last hour</div><div class="numero" id="n-hashrate">—</div><div class="rotulo" id="n-hashrate-info"></div></div>
+    </div>
+    <div class="rotulo" style="margin-top:14px">The reward goes down slowly</div>
+    <ul class="t-linhas" id="n-proximas"></ul>
+  </section>
+  <section class="cartao" aria-label="Payments with GRAO">
+    <h3 class="t-cartao-titulo">Payments with GRAO</h3>
+    <ul class="t-linhas">
+      <li><span>Burned in payments</span><strong id="n-queimado">—</strong></li>
+      <li><span>Recycled to miners</span><strong id="n-reciclado">—</strong></li>
+      <li><span>Contract balance <small class="suave">(waiting for withdrawals)</small></span><strong id="n-caixa">—</strong></li>
+    </ul>
+    <p class="rotulo t-nota" id="n-caixa-info">Whoever receives a payment through the <em>pay</em> function can burn a part and give another part back to the miners. Amounts in GRAO.</p>
+  </section>
+</div>
+
+<h2>Registrations in the contract</h2>
+<p class="suave">Each registration stores in the contract the Merkle root of all balances and the hash of the latest block. Click the transaction to see it on chain.</p>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>When</th><th class="dir">Blocks</th><th class="dir">Total</th><th>Root</th><th>List</th><th>Transaction</th></tr></thead>
+  <tbody id="t-registros"></tbody>
+</table></div>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>Withdrawal proof for an address</h3>
+  <p class="suave">The Merkle proof shows that a balance is inside the root stored in the contract. It is what the contract checks on withdrawal.</p>
+  <label for="t-prova-end">Address</label>
+  <input type="text" id="t-prova-end" placeholder="0x..." spellcheck="false" autocomplete="off">
+  <div class="botoes"><button class="botao secundario" id="t-prova-ver">View proof</button></div>
+  <pre class="mono" id="t-prova" style="white-space:pre-wrap;word-break:break-all"></pre>
+</div>
+
+<p>The full list of the latest registration (who is owed how much) is public: <a href="/api/registros/ultimo">download grao-registro-ultimo.json</a>. With it you can check the root stored in the contract and, if the website goes down, withdraw on the <a href="/saque-emergencia">emergency withdrawal page</a> (in Portuguese).</p>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>The creator mines like anyone else</h3>
+  <p class="suave">The creator of GRAO started with zero, like everyone. Their address is <span class="mono" id="t-criador">—</span>, and it shows in the ranking below, marked as <strong>creator</strong>.</p>
+</div>
+
+<h2>Latest blocks <a href="/en/blocos" style="font-size:.9rem;font-weight:400;margin-left:8px">see all blocks →</a></h2>
+<div class="tabela-rola"><table>
+  <thead><tr><th>Block</th><th>Time</th><th class="dir">Reward</th><th class="dir">Miners</th><th></th></tr></thead>
+  <tbody id="t-blocos-lista"></tbody>
+</table></div>
+<div id="t-detalhe" class="cartao oculto" style="margin-top:12px"></div>
+
+<h2>Ranking</h2>
+<p class="suave">Badges are just for fun: they give no extra GRAO and no advantage at all. Want to show a name instead of 0x…? <a href="/en/apelido">Pick your nickname</a>. Podium, split and filters on the <a href="/en/ranking">Ranking</a> page.</p>
+<ul class="h-legenda" id="h-legenda"></ul>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>Address</th><th>Now</th><th>Badges</th><th class="dir">Blocks</th><th class="dir">Mined</th><th class="dir">Share</th></tr></thead>
+  <tbody id="t-ranking"></tbody>
+</table></div>

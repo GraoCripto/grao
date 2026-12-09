@@ -1,0 +1,52 @@
+titulo: Como funciona o GRAO
+descricao: Regras do Grão (GRAO): bloco de 1 minuto que dorme, recompensa dividida, redução suave, máximo de 10 bilhões, queima e reciclagem.
+scripts: pagina-como-funciona
+---
+<h1>Como funciona</h1>
+<p class="lead">Todas as regras estão escritas no contrato, que é público. Nem o criador consegue mudá-las ou criar GRAO por fora.</p>
+
+<h2>O bloco de um minuto</h2>
+<div class="grade-2">
+  <div class="cartao"><h3>Cada minuto é uma rodada</h3><p class="suave">No começo de cada minuto sai um desafio novo. Os mineradores procuram números que, junto com o desafio e o endereço deles, geram um hash começando com vários zeros. Cada acerto é uma <em>share</em>, a prova de que você trabalhou.</p></div>
+  <div class="cartao"><h3>A recompensa é dividida</h3><p class="suave">Quando o minuto acaba, a recompensa do bloco é dividida entre todos que mandaram shares, proporcional ao esforço de cada um. Quem fez 10% do trabalho leva 10% do bloco.</p></div>
+  <div class="cartao"><h3>Ninguém minerando? A moeda dorme</h3><p class="suave">Se ninguém minerar num minuto, aquele bloco não existe. Nada é criado e nada se perde: quando alguém voltar, sai o próximo bloco, com a recompensa exatamente de onde tinha parado.</p></div>
+  <div class="cartao"><h3>Sua share só vale para você</h3><p class="suave">O seu endereço entra no cálculo do hash. Se alguém copiar a sua share, ela não serve para a conta dele.</p></div>
+</div>
+
+<h2>A curva de emissão</h2>
+<p>O primeiro bloco paga <strong>~6.594 GRAO</strong>. Cada bloco paga um pouquinho menos que o anterior (0,000066% a menos), e assim a recompensa <strong>cai pela metade a cada 1.051.200 blocos</strong>, uns 2 anos se todos os minutos forem minerados. Somando todos os blocos, para sempre, o total chega perto de <strong>10 bilhões e nunca passa disso</strong>. Não existe emissão de cauda.</p>
+<div class="cartao">
+  <svg id="grafico-curva" viewBox="0 0 640 260" role="img" aria-label="Gráfico: total de GRAO emitido e recompensa por bloco ao longo dos anos"></svg>
+  <p class="rotulo" style="margin-top:8px">Linha cheia: total emitido (escala da esquerda). Linha tracejada: recompensa por bloco. O eixo considera todos os minutos minerados; se a moeda dormir, a curva anda mais devagar.</p>
+</div>
+<div class="tabela-rola" style="margin-top:14px"><table>
+  <thead><tr><th>Bloco</th><th>Tempo, se ninguém parar</th><th class="dir">Recompensa por bloco</th><th class="dir">Total emitido</th></tr></thead>
+  <tbody id="tabela-curva"></tbody>
+</table></div>
+
+<h2>De onde vem o GRAO do seu saldo</h2>
+<ol class="passos">
+  <li><h3>Você minera</h3><p class="suave">As shares vão para o servidor de conferência, que confere cada uma e anota o seu esforço. Isso é grátis.</p></li>
+  <li><h3>Registro e confirmação</h3><p class="suave">De tempos em tempos (hoje, a cada 4 horas), o total acumulado de cada endereço é proposto ao contrato, num resumo chamado <em>raiz de Merkle</em>. O registro só passa a valer 500 blocos (8 horas e 20 minutos) depois: nesse tempo qualquer pessoa confere em <a href="/conferir">/conferir</a>, e um registro falso pode ser cancelado antes de liberar qualquer saque.</p></li>
+  <li><h3>Você saca</h3><p class="suave">Quando quiser, você pede o saque pela sua carteira e o contrato confere a prova e manda o GRAO. Custa centavos de taxa da rede.</p></li>
+</ol>
+<div class="aviso"><strong>A trava que protege todo mundo:</strong> antes de aceitar um registro, o contrato confere duas coisas. Primeiro, que não existem mais blocos do que minutos passados desde o lançamento. Segundo, que o total distribuído não passa da curva. Nem o servidor, nem o criador, nem alguém que invada o servidor consegue criar GRAO além disso. O pior que o servidor pode fazer é dividir errado, e todas as divisões ficam públicas na <a href="/transparencia">transparência</a>.</div>
+
+<h2>Pagar com GRAO: quem vende escolhe a divisão</h2>
+<p>Quando alguém paga um pedido com GRAO (veja <a href="/onde-usar">onde usar</a>), cada site que vende escolhe como o valor se divide entre três destinos:</p>
+<ul>
+  <li><strong>Para quem vende:</strong> o site recebe o GRAO, como qualquer pagamento.</li>
+  <li><strong>Queimado:</strong> destruído para sempre. O total de GRAO que existe diminui e ninguém consegue recuperar.</li>
+  <li><strong>Para os mineradores:</strong> vai para um caixa no contrato e é dividido, no registro seguinte, entre quem minerou. Isso vem <em>além</em> da recompensa dos blocos, sem criar GRAO novo.</li>
+</ul>
+<p>Os sites ligados ao GRAO usam parte para queimar e parte para os mineradores, o que deixa o GRAO mais escasso e paga mais a quem minera. Um site parceiro pode ficar com 100% e também pode receber GRAO por uma transferência comum. A divisão de cada pagamento fica registrada na blockchain, e qualquer um pode conferir.</p>
+
+<h2>Os números técnicos</h2>
+<div class="tabela-rola"><table><tbody>
+  <tr><th>Rede</th><td>Base (camada 2 do Ethereum), token padrão ERC-20</td></tr>
+  <tr><th>Símbolo e casas</th><td>GRAO, 18 casas decimais</td></tr>
+  <tr><th>Prova de trabalho</th><td class="mono">sha256(desafio ‖ endereço ‖ nonce) com N bits zero no começo</td></tr>
+  <tr><th>Peso de uma share</th><td>2<sup>(dificuldade − mínimo)</sup>: shares mais difíceis valem mais, então máquinas rápidas mandam menos pedidos</td></tr>
+  <tr><th>Total até o bloco n</th><td class="mono">10.000.000.000 × (1 − 2<sup>−n / 1.051.200</sup>)</td></tr>
+  <tr><th>Contrato</th><td class="mono" data-contrato>—</td></tr>
+</tbody></table></div>

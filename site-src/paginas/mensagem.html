@@ -1,0 +1,50 @@
+titulo: Mensagem no bloco — GRAO
+descricao: Queime GRAO e grave uma frase curta num bloco do Grão, para sempre na blockchain da Base.
+scripts: pagina-mensagem
+---
+<h1>Mensagem no bloco</h1>
+<p class="lead">Queime GRAO e grave uma frase num bloco. Ela aparece no explorador e no Ao vivo, e o texto fica para sempre na blockchain da Base, dentro da própria transação.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Preço</div><div class="numero" id="g-preco">—</div><div class="rotulo">GRAO, 100% queimados</div></div>
+  <div class="cartao"><div class="rotulo">Sua mensagem vai para o bloco</div><div class="numero" id="g-proximo">—</div><div class="rotulo" id="g-fila">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Mensagens gravadas</div><div class="numero" id="g-total">—</div><div class="rotulo">uma por bloco</div></div>
+</div>
+
+<section class="cartao" style="margin-top:14px" aria-labelledby="g-escrever">
+  <h2 id="g-escrever" class="t-cartao-titulo">Escreva</h2>
+  <label for="g-texto">Sua mensagem (até <span id="g-max">120</span> caracteres)</label>
+  <textarea id="g-texto" rows="3" maxlength="200" spellcheck="true" placeholder="Ex.: De grão em grão, a galinha enche o papo."></textarea>
+  <div class="g-contador"><span id="g-conta">0</span>/<span id="g-max2">120</span></div>
+  <p class="erro-texto oculto" id="g-erro-texto"></p>
+
+  <div class="g-previa" aria-live="polite">
+    <div class="rotulo">Como vai aparecer</div>
+    <blockquote class="g-citacao" id="g-previa-texto">…</blockquote>
+    <div class="rotulo" id="g-previa-bloco"></div>
+    <p class="g-aviso-revisao oculto" id="g-aviso-revisao">Sua mensagem tem link, número longo (telefone, CPF) ou endereço. Ela é gravada e o GRAO é queimado na hora, mas <strong>só aparece no site depois de aprovada</strong> pelo moderador.</p>
+  </div>
+
+  <div class="botoes">
+    <button class="botao secundario" id="g-conectar">Conectar carteira</button>
+    <button class="botao oculto" id="g-gravar">🔥 Queimar e gravar</button>
+  </div>
+  <p class="suave" id="g-saldo"></p>
+  <p id="g-status" class="g-status" aria-live="polite"></p>
+  <p class="dica">Precisa de uma carteira com GRAO já sacado (MetaMask ou parecida, rede Base) e alguns centavos de ETH para a taxa. Ainda não tem GRAO? <a href="/minerar">Minere</a> e saque em <a href="/carteira">Minha carteira</a>.</p>
+</section>
+
+<details class="cartao" style="margin-top:14px">
+  <summary>Regras e como funciona</summary>
+  <ul class="suave">
+    <li>O pagamento usa a função <span class="mono">pagar</span> do contrato com <strong>100% de queima</strong>: o GRAO some para sempre, não vai para ninguém (nem para o criador).</li>
+    <li>O texto vai colado no fim dos dados da transação e o código do pedido é <span class="mono">keccak256("GRAO-MSG:" + texto)</span>. Qualquer um confere na blockchain que aquele texto foi pago.</li>
+    <li>Uma mensagem por bloco. Se houver fila, a sua vai para o próximo bloco livre.</li>
+    <li>Proibido: golpe, ódio, ameaça, dado pessoal de outra pessoa, conteúdo sexual. Uma mensagem assim é <strong>escondida no site</strong> pelo moderador e o GRAO queimado não volta (na blockchain ninguém consegue apagar).</li>
+    <li>Mensagem com link, e-mail, endereço de carteira ou número longo (telefone, CPF) <strong>espera aprovação</strong> antes de aparecer no site. É o jeito mais comum de golpe e de expor pessoas. Links aparecem como texto comum, sem clique.</li>
+    <li>Pagamento abaixo do preço, com outra divisão ou sem o texto não vira mensagem (e o GRAO queimado também não volta). Por isso use sempre este botão.</li>
+  </ul>
+</details>
+
+<h2>Mensagens gravadas</h2>
+<div id="g-lista" class="g-lista"><p class="suave">Carregando…</p></div>

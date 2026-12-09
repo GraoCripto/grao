@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{titulo}}</title>
+<meta name="description" content="{{descricao}}">
+<meta property="og:title" content="{{titulo}}">
+<meta property="og:description" content="{{descricao}}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/grao.css?v={{versao}}">
+{{alternativos}}
+</head>
+<body>
+{{aviso_rede}}<header class="topo">
+  <div class="envolve">
+    <a class="marca" href="/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="9" ry="13" transform="rotate(30 16 16)" fill="#b7791f"/><path d="M11 25 C 15 18, 17 13, 22 7" stroke="#f6e7c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+      Grão
+    </a>
+    <button class="menu-botao" aria-expanded="false" aria-controls="menu" onclick="const m=document.getElementById('menu');m.classList.toggle('aberto');this.setAttribute('aria-expanded',m.classList.contains('aberto'))">Menu</button>
+    <nav class="menu" id="menu" aria-label="Principal">
+    <a href="/carteira">Minha carteira</a>
+    <a href="/ranking">Ranking</a>
+    <div class="grupo">
+      <button type="button" class="grupo-botao" aria-expanded="false">Rede<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="grupo-lista">
+        <a href="/ao-vivo"><strong>Ao vivo</strong><span>A mineração acontecendo agora</span></a>
+        <a href="/blocos"><strong>Blocos</strong><span>Cada bloco e quem minerou</span></a>
+        <a href="/transparencia"><strong>Transparência</strong><span>Registros no contrato e a história</span></a>
+      </div>
+    </div>
+    <div class="grupo">
+      <button type="button" class="grupo-botao" aria-expanded="false">Moeda<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="grupo-lista">
+        <a href="/livro"><strong>Livro</strong><span>Todas as movimentações de GRAO</span></a>
+        <a href="/saques"><strong>Saques</strong><span>Quem sacou e quanto</span></a>
+        <a href="/onde-usar"><strong>Onde usar</strong><span>Onde o GRAO é aceito</span></a>
+        <a href="/mensagem"><strong>Mensagens</strong><span>Recados gravados na rede, pagos com GRAO</span></a>
+      </div>
+    </div>
+    <div class="grupo">
+      <button type="button" class="grupo-botao" aria-expanded="false">Ajuda<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="grupo-lista">
+        <a href="/como-funciona"><strong>Como funciona</strong><span>A mineração explicada passo a passo</span></a>
+        <a href="/perguntas"><strong>Perguntas</strong><span>Dúvidas mais comuns</span></a>
+        <a href="/conferir"><strong>Conferir</strong><span>Refaça as contas no seu navegador</span></a>
+      </div>
+    </div>
+    <a class="menu-minerar" href="/minerar">⛏ Minerar</a>
+    </nav>
+    <a class="idioma" href="{{outro_idioma}}" hreflang="en" lang="en" title="English">EN</a>
+  </div>
+</header>
+<script>
+/* menu numa linha só; se não couber (tela estreita ou letra grande), vira o botão Menu */
+(function () {
+  var topo = document.querySelector('.topo');
+  if (!topo) return;
+  function ajustar() {
+    topo.classList.remove('compacto');
+    var marca = topo.querySelector('.marca'), menu = document.getElementById('menu'), idioma = topo.querySelector('.idioma');
+    if (getComputedStyle(menu).display === 'none') return;
+    var base = marca.getBoundingClientRect().top;
+    var quebrou = [menu, idioma].concat([].slice.call(menu.children)).some(function (e) { return e.getBoundingClientRect().top > base + 12; });
+    if (quebrou) topo.classList.add('compacto');
+  }
+  var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(ajustar, 80); });
+  ajustar();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
+})();
+</script>
+<main>
+  <div class="envolve">
+{{conteudo}}
+  </div>
+</main>
+<footer class="rodape">
+  <div class="envolve">
+    <p><strong>Projeto experimental.</strong> O GRAO não é investimento, não tem promessa de valor e ninguém garante que ele vá valer alguma coisa. Minere por diversão e por curiosidade.</p>
+    <p>Contrato: <span class="mono" data-contrato>—</span> · Código aberto · <a href="/livro">Livro</a> · <a href="/conferir">Conferir</a> · <a href="/limitacoes">Limitações</a> · <a href="/perguntas#aviso">Aviso legal</a></p>
+  </div>
+</footer>
+<script>
+(function () {
+  var aqui = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+  document.querySelectorAll('.menu a').forEach(function (a) {
+    if (a.getAttribute('href') === aqui) { a.setAttribute('aria-current', 'page'); var g = a.closest('.grupo'); if (g) g.classList.add('ativo'); }
+  });
+  /* menus que abrem: clique abre/fecha; clique fora ou Esc fecha */
+  var grupos = [].slice.call(document.querySelectorAll('.menu .grupo'));
+  function fechar(exceto) { grupos.forEach(function (g) { if (g !== exceto) { g.classList.remove('aberto'); g.querySelector('.grupo-botao').setAttribute('aria-expanded', 'false'); } }); }
+  grupos.forEach(function (g) {
+    var b = g.querySelector('.grupo-botao');
+    b.addEventListener('click', function (e) { e.stopPropagation(); var abrir = !g.classList.contains('aberto'); fechar(g); g.classList.toggle('aberto', abrir); b.setAttribute('aria-expanded', abrir ? 'true' : 'false'); });
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.grupo')) fechar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
+})();
+</script>
+<script type="module" src="/js/base.js?v={{versao}}"></script>
+{{scripts}}
+</body>
+</html>

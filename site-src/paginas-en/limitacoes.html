@@ -1,0 +1,52 @@
+titulo: Limitations — GRAO
+descricao: What the Grão contract guarantees and what it does not, explained plainly.
+scripts:
+---
+<h1>Limitations</h1>
+<p class="lead">Grão is an experiment. This page says plainly what the contract guarantees and what it does <strong>not</strong>. The contract cannot be replaced, so these limitations apply forever.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <h3>What the contract guarantees</h3>
+  <ul>
+    <li>There will never be more than 10 billion GRAO, and issuance follows the published curve: nobody can create GRAO above it.</li>
+    <li>There is no button to create GRAO, change the curve, freeze or take anyone's balance.</li>
+    <li>Each withdrawal only goes through with a proof that matches the root stored in the contract, and nobody can withdraw the same GRAO twice.</li>
+    <li>Withdrawals work even if the website goes down (<a href="/saque-emergencia">emergency withdrawal</a>, in Portuguese).</li>
+  </ul>
+</div>
+
+<h2>What it does not guarantee</h2>
+<div class="cartao">
+  <h3>1. The server decides the split</h3>
+  <p class="suave">The contract limits the <strong>total</strong> that can be distributed, but does not check who gets how much. That split is made by the verification server. Trust comes from everything being public: the blocks, the registrations with the log of every change, the hash of the latest block stored in the contract and the <a href="/en/conferir">verification</a> anyone can run. It is not a mathematical guarantee of the contract.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>2. The block limit is based on time, not on blocks mined</h3>
+  <p class="suave">Whoever held the publishing key could propose a fake registration. That is why every registration only becomes valid <strong>500 blocks (8 hours and 20 minutes) after</strong> it is proposed. During that time a watcher compares the registration with the server, and the guardian (a key that can only cancel registrations and suspend the publisher) cancels a fake one by itself, within seconds, before it allows any withdrawal. The contract owner can also cancel. Each registration can also only add the minutes that passed since the previous registration, not the "sleeping" minutes from before. The remaining limit: if the watcher is down and nobody cancels within 8 hours and 20 minutes, the fake registration becomes valid.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>3. A wrong registration can only be cancelled before it becomes valid</h3>
+  <p class="suave">During the 500-block wait, a proposed registration can be cancelled (together with the ones after it, which are proposed again with the right balances). Once it is valid, the number of blocks and the registered total never go down in the contract: a wrong registration that became valid stays. What can be done is stop the next ones (by replacing the publisher).</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>4. The root is replaced at every registration</h3>
+  <p class="suave">Each registration replaces the whole root. An old withdrawal proof stops working when a new registration comes in: if you send your withdrawal right at that moment, it is rejected and you only lose the fee (cents). The contract also does not prevent someone's balance from going down from one registration to the next; what guarantees that is the server, which checks before publishing, and the public verification, which would show it.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>5. The work can only be redone from 5 December 2026 on</h3>
+  <p class="suave">Since 5 December 2026, each block stores every miner's shares: address, difficulty and nonces. The block hash includes a summary of those shares, and that hash is stored in the contract. So anyone can check on <a href="/en/conferir">Verify</a> that each miner was paid for the work they sent and that the difficulty was the one the server gives everyone. In earlier blocks, the server only kept each address's total effort: you can check the split and the curve, but not redo the work. One limitation remains: each minute's challenge comes from a server secret and only becomes public when the minute ends.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>6. Replacing the publisher is immediate</h3>
+  <p class="suave">The contract owner replaces the publisher instantly, with no waiting period, and there is no emergency pause. That helps react quickly to a problem, but it also means everything depends on the owner's wallet being safe.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>7. Payments and direct transfers</h3>
+  <p class="suave">The contract does not check the order code (<span class="mono">ref</span>) of a payment: the seller is the one who checks that the payment is right (see <a href="/en/onde-usar#lojistas">for merchants</a>). GRAO sent straight to the contract address, outside the pay function, does not go back to anyone: it stays locked in the contract and, in practice, works as burned.</p>
+</div>
+<div class="cartao" style="margin-top:10px">
+  <h3>8. The contract only stores the latest hash</h3>
+  <p class="suave">The hash of each registration is in the network events (which are permanent); the contract itself only stores the latest one. The events are enough to verify.</p>
+</div>
+
+<p class="aviso">Fixing these limitations would require a new contract, and Grão decided not to replace it: it stays the same since launch, with the same rules for everyone. No promise of price or profit.</p>

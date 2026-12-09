@@ -1,0 +1,49 @@
+titulo: Nickname on the leaderboard — GRAO
+descricao: Burn GRAO and replace your address with a name on the Grão leaderboard, block explorer and Live page.
+scripts: pagina-apelido
+---
+<h1>Nickname on the leaderboard</h1>
+<p class="lead">Replace your address (0x…) with a name. It shows on the Transparency leaderboard, the block explorer and the Live page, so everyone can see who is mining.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Price</div><div class="numero" id="n-preco">—</div><div class="rotulo">GRAO, 100% burned</div></div>
+  <div class="cartao"><div class="rotulo">Your name now</div><div class="numero" id="n-atual" style="font-size:1.4rem">—</div><div class="rotulo" id="n-atual-sub">connect your wallet to see it</div></div>
+  <div class="cartao"><div class="rotulo">Miners with a name</div><div class="numero" id="n-total">—</div><div class="rotulo">each name is unique</div></div>
+</div>
+
+<section class="cartao" style="margin-top:14px" aria-labelledby="n-escolher">
+  <h2 id="n-escolher" class="t-cartao-titulo">Choose a name</h2>
+  <label for="n-nome">Name (<span id="n-min">3</span> to <span id="n-max">20</span> characters)</label>
+  <input id="n-nome" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="E.g.: Joe's Farm 🌾">
+  <p class="g-status" id="n-livre" aria-live="polite"></p>
+
+  <div class="g-previa">
+    <div class="rotulo">How it will look on the leaderboard</div>
+    <div class="cartao n-previa"><span class="g-nome"><span class="g-nome-texto" id="n-previa-nome">…</span><span class="mono g-nome-end" id="n-previa-end"> 0x…</span></span></div>
+    <p class="g-aviso-revisao oculto" id="n-aviso-revisao">This name has a link, a long number or an address. The GRAO is burned right away, but the name <strong>only shows after approval</strong> by the moderator.</p>
+  </div>
+
+  <div class="botoes">
+    <button class="botao secundario" id="n-conectar">Connect wallet</button>
+    <button class="botao oculto" id="n-gravar">🔥 Burn and use this name</button>
+  </div>
+  <p class="suave" id="n-saldo"></p>
+  <p id="n-status" class="g-status" aria-live="polite"></p>
+  <p class="dica">Connect the <strong>same wallet you mine with</strong>: the name belongs to the address that pays. You need GRAO already withdrawn to it and a few cents of ETH for the fee. No GRAO yet? <a href="/en/minerar">Mine</a> and withdraw on <a href="/en/carteira">My wallet</a>.</p>
+</section>
+
+<details class="cartao" style="margin-top:14px">
+  <summary>Rules and how it works</summary>
+  <ul class="suave">
+    <li>The payment uses the contract's <span class="mono">pagar</span> (pay) function with <strong>100% burn</strong>: the GRAO is gone forever and goes to nobody (not even the creator).</li>
+    <li>The name is appended to the end of the transaction data, and the order code is <span class="mono">keccak256("GRAO-NOME:" + name)</span>. Anyone can check on chain who paid for which name.</li>
+    <li>The name belongs to the address that paid. Want to change it? Just pay again with the new name; the old one becomes free for someone else.</li>
+    <li>Each name belongs to one person only. Upper/lower case, accents, spaces, dots, dashes and underscores do not count when comparing ("Joe Grain" and "joe_grain" are the same name). Whoever pays first gets it.</li>
+    <li>Allowed: letters in any language, numbers, space, . _ - and emoji. Not allowed: looking like an address (0x…), or words such as creator, founder, admin, moderator, official or support.</li>
+    <li>A name with a link, e-mail, wallet address or long number <strong>waits for approval</strong>. An offensive name, or one that imitates someone else, is <strong>hidden</strong> by the moderator, and the burned GRAO does not come back.</li>
+    <li>If the payment is rejected (name taken, below the price, name outside the rules), the burned GRAO does not come back either. That is why this page checks the name before you pay: always use this button.</li>
+  </ul>
+</details>
+
+<h2>Miners with a name</h2>
+<div id="n-lista" class="g-lista"><p class="suave">Loading…</p></div>

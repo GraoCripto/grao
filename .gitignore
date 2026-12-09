@@ -1,0 +1,15 @@
+node_modules/
+servidor/dados/
+contrato/out/
+contrato/cache/
+contrato/broadcast/
+contrato/lib/
+minerador/dist/
+site/
+.env
+*.env
+*.key
+chaves/
+vigia/vigia.conf
+vigia/dados/
+testes/saida/

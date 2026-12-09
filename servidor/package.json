@@ -1,0 +1,12 @@
+{
+  "name": "grao-servidor",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": {
+    "@noble/hashes": "^1.8.0",
+    "@openzeppelin/merkle-tree": "^1.0.8",
+    "better-sqlite3": "^11.10.0",
+    "viem": "^2.31.0"
+  }
+}

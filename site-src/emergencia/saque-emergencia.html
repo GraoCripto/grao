@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grão: saque de emergência</title>
+<meta name="description" content="Saque o seu GRAO direto do contrato, sem depender do site nem do servidor do Grão.">
+<style>
+:root { --fundo:#fbf8f2; --texto:#2b2417; --suave:#6b604c; --borda:#e3d9c6; --cartao:#fff; --ouro:#b7791f; --ok:#1f7a4d; --erro:#b42318; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --fundo:#17140f; --texto:#efe7d8; --suave:#b3a68d; --borda:#3a3226; --cartao:#211c15; --ouro:#e0a54a; --ok:#5cc58f; --erro:#ff8a80; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.suave { color: var(--suave); }
+section { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; margin-top: 16px; }
+input[type=text] { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); color: var(--texto); font: inherit; }
+button { padding: 10px 16px; border-radius: 8px; border: 0; background: var(--ouro); color: #fff; font: inherit; font-weight: 600; cursor: pointer; margin-top: 8px; }
+button:disabled { opacity: .6; cursor: default; }
+.linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .linha input { flex: 1 1 260px; }
+.status { margin: 8px 0 0; } .status.ok { color: var(--ok); } .status.erro { color: var(--erro); }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; word-break: break-all; background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; display: block; }
+dt { font-weight: 600; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Saque de emergência do Grão</h1>
+<p class="suave">Use esta página se o site graocripto.com.br estiver fora do ar. Ela não depende do servidor do Grão: confere tudo direto no contrato, na blockchain.</p>
+
+<section>
+<h2>1. O arquivo do último registro</h2>
+<p>Escolha o arquivo <strong>grao-registro-ultimo.json</strong> (cópia guardada) ou baixe de um endereço.</p>
+<input type="file" id="arquivo" accept=".json,application/json">
+<div class="linha" style="margin-top:10px">
+  <input type="text" id="url" value="https://graocripto.com.br/api/registros/ultimo" aria-label="Endereço do arquivo">
+  <button id="baixar" type="button">Baixar</button>
+</div>
+<p id="s-arquivo" class="status"></p>
+<p id="s-rede" class="status"></p>
+</section>
+
+<section id="passo2" hidden>
+<h2>2. A sua carteira</h2>
+<p>O endereço que recebe o GRAO (a carteira ligada à sua identidade de mineração).</p>
+<div class="linha"><input type="text" id="conta" placeholder="0x…" autocomplete="off" aria-label="Endereço da carteira"><button id="gerar" type="button">Ver meu saldo</button></div>
+<p id="s-conta" class="status"></p>
+</section>
+
+<section id="passo3" hidden>
+<h2>3. Sacar</h2>
+<p>Qualquer carteira pode pagar a taxa da rede. O GRAO sempre vai para o endereço do passo 2.</p>
+<button id="sacar" type="button">Sacar com a minha carteira</button>
+<p id="s-saque" class="status"></p>
+<details style="margin-top:12px">
+<summary>Sem MetaMask neste navegador? Sacar pelo explorador da rede</summary>
+<p>Abra o <a id="m-link" rel="noopener" target="_blank">contrato no explorador</a>, conecte a carteira, procure a função <strong>sacar</strong> e preencha:</p>
+<dl>
+<dt>Contrato</dt><dd><code class="mono" id="m-contrato"></code></dd>
+<dt>conta (address)</dt><dd><code class="mono" id="m-conta"></code></dd>
+<dt>total (uint256)</dt><dd><code class="mono" id="m-total"></code></dd>
+<dt>prova (bytes32[])</dt><dd><code class="mono" id="m-prova"></code></dd>
+</dl>
+</details>
+</section>
+
+<p class="suave" style="margin-top:20px;font-size:.9rem">Como funciona: o contrato guarda só a raiz de Merkle da lista "quem tem direito a quanto". O arquivo traz a lista inteira; esta página recalcula a raiz e gera a prova do seu endereço. Se o arquivo tivesse um saldo falso, a raiz não bateria com a do contrato e o saque seria recusado.</p>
+</main>
+<script>{{script}}</script>
+</body>
+</html>

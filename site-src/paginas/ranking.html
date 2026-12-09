@@ -1,0 +1,56 @@
+titulo: Ranking dos mineradores — GRAO
+descricao: Quem mais minerou GRAO, quem está minerando agora, como o GRAO está dividido e as medalhas de cada minerador.
+scripts: pagina-ranking
+---
+<span class="sobretitulo">Mineradores</span>
+<h1>Ranking dos mineradores</h1>
+<p class="lead">Todo mundo que já minerou GRAO, do maior para o menor. O ranking é só a soma do que cada um minerou: ninguém começou com nada, nem o criador.</p>
+
+<section class="estat-grade" aria-label="Números dos mineradores">
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg></div><div class="estat-valor" id="r-total">—</div><div class="estat-rotulo">Mineradores no total</div><div class="estat-extra" id="r-total-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div><div class="estat-valor" id="r-agora">—</div><div class="estat-rotulo">Minerando agora</div><div class="estat-extra" id="r-agora-extra"></div></div>
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 20 10"/><path d="M17 7 6 18l-2 2"/><path d="M9 3c4 0 8 2 12 8"/></svg></div><div class="estat-valor" id="r-minerado">—</div><div class="estat-rotulo">GRAO minerado</div><div class="estat-extra" id="r-minerado-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><div class="estat-valor" id="r-velocidade">—</div><div class="estat-rotulo">Velocidade da rede</div><div class="estat-extra" id="r-velocidade-extra"></div></div>
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div><div class="estat-valor" id="r-maior">—</div><div class="estat-rotulo">Maior minerador</div><div class="estat-extra" id="r-maior-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div><div class="estat-valor" id="r-top3">—</div><div class="estat-rotulo">Os 3 primeiros juntos</div><div class="estat-extra" id="r-top3-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></div><div class="estat-valor" id="r-sacado">—</div><div class="estat-rotulo">Já sacado para carteiras</div><div class="estat-extra" id="r-sacado-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/></svg></div><div class="estat-valor" id="r-novos">—</div><div class="estat-rotulo">Mineradores novos</div><div class="estat-extra" id="r-novos-extra"></div></div>
+</section>
+<p class="dica" id="r-erro" hidden>Não deu para carregar o ranking agora. Tentando de novo…</p>
+
+<section class="cartao rk-divisao">
+  <h2>Como o GRAO minerado está dividido</h2>
+  <div class="rk-barra" id="r-barra" role="img" aria-label="Parte de cada minerador"></div>
+  <ul class="rk-legenda" id="r-legenda"></ul>
+</section>
+
+<h2>Pódio</h2>
+<div class="rk-podio" id="r-podio"></div>
+
+<h2>Todos os mineradores</h2>
+<div class="rk-ferramentas">
+  <div class="segmentos" id="r-filtro" role="group" aria-label="Mostrar">
+    <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+    <button type="button" data-f="agora" aria-pressed="false">Minerando agora</button>
+    <button type="button" data-f="24h" aria-pressed="false">Últimas 24 h</button>
+  </div>
+  <input type="search" id="r-busca" placeholder="Buscar endereço ou apelido" autocomplete="off" spellcheck="false" aria-label="Buscar minerador">
+  <span class="suave rk-contagem" id="r-contagem"></span>
+</div>
+<div class="cartao rk-tabela-cartao"><div class="tabela-rola"><table class="rk-tabela">
+  <thead><tr><th>#</th><th>Minerador</th><th>Agora</th><th class="rk-medalhas">Medalhas</th><th class="dir rk-menos">Dias</th><th class="dir rk-menos">Blocos</th><th class="dir">GRAO minerado</th><th>Parte</th><th class="dir rk-menos">Vale hoje</th></tr></thead>
+  <tbody id="r-lista"><tr><td colspan="9" class="suave">Carregando…</td></tr></tbody>
+</table></div></div>
+
+<div class="rk-notas">
+  <div>
+    <h3>Medalhas</h3>
+    <p class="suave">Só por diversão: não dão GRAO a mais nem vantagem nenhuma.</p>
+    <ul class="h-legenda" id="r-legenda-medalhas"></ul>
+  </div>
+  <div>
+    <h3>Como ler</h3>
+    <p class="suave"><strong>Parte</strong> é quanto do GRAO minerado até agora foi para cada um. <strong>Vale hoje</strong> multiplica o que a pessoa minerou pelo preço da pool, só como referência: a pool é pequena e ninguém garante esse preço. Clique num minerador para ver as movimentações dele no <a href="/livro">Livro</a>.</p>
+    <p class="suave">Quer aparecer com um nome em vez do 0x…? <a href="/apelido">Escolha seu apelido</a>.</p>
+  </div>
+</div>

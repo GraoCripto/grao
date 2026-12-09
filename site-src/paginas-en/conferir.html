@@ -1,0 +1,32 @@
+titulo: Verify Grão — GRAO
+descricao: Redo yourself, in your browser, every block, the split and the roots stored in the contract, without trusting the Grão server.
+scripts: pagina-conferir
+---
+<h1>Verify Grão</h1>
+<p class="lead">Don't trust the Grão server: verify. This page downloads the blocks and registrations, reads the events straight from the Base network and redoes everything in your browser, from the first block up to the root stored in the contract.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <h3>What is checked</h3>
+  <ul class="suave">
+    <li><strong>Every block:</strong> the reward follows the curve, the split among miners matches each one's effort, and the chained hash is redone. The hash of the last block of each registration must equal the one stored in the contract.</li>
+    <li><strong>Every registration in the contract:</strong> the Merkle root is rebuilt from the balance list and compared with the one in the on-chain event, together with the blocks, the total and the transaction.</li>
+    <li><strong>The split per address</strong> (registrations with a log, format v2): what each one mined, the split of GRAO recycled from payments, the links between identities and wallets (with each signature) and the balance transfer of identities linked later. Everything redone from scratch and compared with the balance list.</li>
+    <li><strong>Every withdrawal:</strong> nobody withdrew more than the valid registration allowed.</li>
+  </ul>
+  <p class="suave">What cannot be checked here is written in <a href="/en/limitacoes">Limitations</a>: for example, each miner's work can only be redone share by share for blocks from 5 December 2026 on. The progress and detail messages of the check are in Portuguese.</p>
+  <label for="k-rpc">Base network RPC (you can use another one that accepts <span class="mono">eth_getLogs</span>)</label>
+  <input type="text" id="k-rpc" value="https://base-rpc.publicnode.com" spellcheck="false" autocomplete="off">
+  <div class="botoes"><button class="botao" id="k-conferir">Verify now</button></div>
+  <p class="suave" id="k-progresso"></p>
+</div>
+
+<div id="k-resultado" class="oculto" style="margin-top:14px">
+  <div class="cartao" id="k-veredito"></div>
+  <h2>Registration by registration</h2>
+  <div id="k-registros"></div>
+</div>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>On your computer</h3>
+  <p class="suave">The same check runs outside the browser, with just Node.js 18 or newer: download <a href="/download/grao-conferir.mjs" download>grao-conferir.mjs</a> and run <span class="mono">node grao-conferir.mjs</span>. To use another RPC: <span class="mono">node grao-conferir.mjs --rpc https://…</span>. The code is in the file itself, with nothing to install.</p>
+</div>

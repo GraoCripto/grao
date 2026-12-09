@@ -1,0 +1,10 @@
+# Watcher configuration (copy to vigia.conf). Optional: NTFY=https://ntfy.sh/<your-topic> for alerts.
+RPC=https://base-rpc.publicnode.com
+CONTRATO=0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade
+DONO_ESPERADO=0x9593638Af316A341E781C288C1EDd9871d91c00A
+PUBLICADOR_ESPERADO=0x55d166cB7e13F74C8ae4bE9e356adFcc070C72DE
+API=http://127.0.0.1:3040
+INTERVALO_S=60
+ETH_MINIMO=0.0002
+GUARDIAO_ESPERADO=0x17cB4Bef9d7876A0764c6f278e0743b453834E77
+GUARDIAO_CHAVE=chaves/guardiao-base.key

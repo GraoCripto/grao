@@ -1,0 +1,38 @@
+titulo: Where to use GRAO
+descricao: Websites that accept Grão (GRAO) and where you can also mine while you browse.
+scripts:
+---
+<h1>Where to use</h1>
+<p class="lead">GRAO is worth what you can do with it. These are the places connected to GRAO. Each one shows, before you pay, how much of the payment is burned and how much goes to the miners. They are Brazilian websites, in Portuguese.</p>
+
+<div class="grade-2" style="margin-top:20px">
+  <div class="cartao">
+    <h3>Cifrix</h3>
+    <p class="suave">Elections, stock market, lotteries and economic indicators (Brazil).</p>
+    <p><strong>Mine while you read</strong> · <span class="suave">coming soon</span></p>
+    <p><strong>Pay with GRAO</strong> · <span class="suave">coming soon: data spreadsheets, alerts and ad-free browsing</span></p>
+  </div>
+  <div class="cartao">
+    <h3>Kivrax</h3>
+    <p class="suave">Management software for land developments, clinics, gyms and optical stores.</p>
+    <p><strong>Monthly fee discount paid in GRAO</strong> · <span class="suave">coming soon</span></p>
+  </div>
+  <div class="cartao">
+    <h3>Have a website?</h3>
+    <p class="suave">Any website can add the "⛏ Mine GRAO" badge with one line of code. Visitors mine to their own wallet, only if they want to, and nothing goes to the website owner.</p>
+    <p class="mono">&lt;script src="/selo.js" async&gt;&lt;/script&gt;</p>
+  </div>
+</div>
+<p class="aviso">Prices in GRAO are always calculated from an amount in Brazilian reais (for example, "R$ 2 in GRAO"), at the current price. That way the service works at any exchange rate.</p>
+
+<h2 id="lojistas">For merchants: how to check a payment</h2>
+<div class="cartao">
+  <p class="suave">The buyer calls the contract function <span class="mono">pagar(recebedor, valor, queimaBps, mineradoresBps, ref)</span> (pay(receiver, amount, burnBps, minersBps, ref)). The contract emits a <span class="mono">Pago</span> (Paid) event, but <strong>does not check the order</strong>: the seller does. Before delivering, always check:</p>
+  <ol class="suave">
+    <li><strong>The order code (<span class="mono">ref</span>)</strong> is the one you generated for that order, unique and hard to guess (for example, 32 random bytes). Never accept the same <span class="mono">ref</span> twice.</li>
+    <li><strong>The receiver</strong> is your address. Anyone can emit a <span class="mono">Pago</span> with your <span class="mono">ref</span> while paying someone else: that is not a payment to you.</li>
+    <li><strong>The amount</strong> is at least the price, and the split (how much is burned and how much goes to miners) is the one you agreed on. If you count on receiving a net amount, check <span class="mono">paraRecebedor</span> (to receiver).</li>
+    <li><strong>Confirmations:</strong> wait a few Base blocks before delivering. The Grão server only shows a payment after 5 blocks (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), but ideally read the event straight from the network.</li>
+  </ol>
+  <p class="aviso"><strong>Never send GRAO straight to the contract address</strong> (with a plain transfer, outside the pay function). That GRAO belongs to nobody: it stays locked in the contract forever and does not come back, not even to the sender.</p>
+</div>

@@ -1,0 +1,48 @@
+titulo: Livro — GRAO
+descricao: Todas as movimentações de GRAO — saques, compras, vendas, transferências e queimas — lidas direto da blockchain da Base.
+scripts: pagina-livro
+---
+<h1>Livro</h1>
+<p class="lead">Toda movimentação de GRAO, da mais nova à mais antiga: saques dos mineradores, compras e vendas na pool da Uniswap, transferências entre carteiras e queimas. Tudo lido direto da blockchain da Base (evento <span class="mono">Transfer</span>); cada linha tem o link da transação para conferir.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">GRAO nas carteiras</div><div class="numero" id="l-existe">—</div><div class="rotulo" id="l-carteiras">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Criado pelos saques</div><div class="numero" id="l-criado">—</div><div class="rotulo"><a href="/saques">Ver os saques</a></div></div>
+  <div class="cartao"><div class="rotulo">Queimado</div><div class="numero" id="l-queimado">—</div><div class="rotulo">mensagens, apelidos e queimas</div></div>
+  <div class="cartao"><div class="rotulo">Comprado / vendido na pool</div><div class="numero" id="l-trocas">—</div><div class="rotulo" id="l-trocas-qtd">&nbsp;</div></div>
+</div>
+
+<h2 style="margin-top:28px">Quem tem GRAO</h2>
+<p class="suave">Saldo de cada carteira, somando tudo o que entrou e saiu dela no livro. O que ainda não foi sacado continua no contrato e não aparece aqui.</p>
+<div class="tabela-rola"><table>
+  <thead><tr><th>#</th><th>Carteira</th><th class="dir">GRAO</th><th class="dir">Parte</th></tr></thead>
+  <tbody id="l-detentores"><tr><td colspan="4" class="suave">Carregando…</td></tr></tbody>
+</table></div>
+
+<h2 style="margin-top:28px">Movimentações</h2>
+<form class="lv-filtro" id="l-filtro" role="search">
+  <div><label for="l-tipo">Tipo</label>
+  <select id="l-tipo">
+    <option value="">Todas</option>
+    <option value="saque">Saques</option>
+    <option value="compra">Compras na pool</option>
+    <option value="venda">Vendas na pool</option>
+    <option value="transferencia">Transferências</option>
+    <option value="queima">Queimas</option>
+    <option value="mineradores">Para os mineradores</option>
+    <option value="liquidez-entrou">GRAO posto na pool</option>
+    <option value="liquidez-saiu">GRAO tirado da pool</option>
+  </select></div>
+  <div><label for="l-conta">Carteira ou apelido</label>
+  <input type="text" id="l-conta" placeholder="0x… ou apelido" autocomplete="off"></div>
+  <div class="lv-filtro-botoes"><button class="botao" type="submit">Filtrar</button> <button class="botao secundario" type="button" id="l-limpar">Limpar</button></div>
+</form>
+<p class="erro-texto" id="l-erro" hidden></p>
+
+<div class="tabela-rola" style="margin-top:10px"><table class="lv-tabela">
+  <thead><tr><th>Quando</th><th>Tipo</th><th>De</th><th>Para</th><th class="dir">GRAO</th><th>Transação</th></tr></thead>
+  <tbody id="l-lista"><tr><td colspan="6" class="suave">Carregando…</td></tr></tbody>
+</table></div>
+<p style="text-align:center;margin-top:12px"><button class="botao secundario" id="l-mais" hidden>Carregar mais</button></p>
+<p class="dica" id="l-lido">&nbsp;</p>
+<p class="dica">Clique numa carteira para ver só as movimentações dela. Quando uma troca passa por um roteador da Uniswap, o livro mostra só quem comprou ou vendeu, sem o intermediário.</p>

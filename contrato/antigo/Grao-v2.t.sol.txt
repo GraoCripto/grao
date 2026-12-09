@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {Test} from "forge-std/Test.sol";
+import {Grao} from "../src/Grao.sol";
+
+contract GraoTest is Test {
+    Grao grao;
+    address servidor = address(0x5E);
+    address ana = address(0xA1);
+    address bia = address(0xB1);
+    address loja = address(0x10);
+    uint256 constant T0 = 1_800_000_000;
+    bytes32 constant HB = keccak256("bloco");
+
+    function setUp() public {
+        vm.warp(T0);
+        grao = new Grao(address(this), servidor, T0);
+    }
+
+    // ----------------------------------------------------------- utilitários
+
+    function folha(address c, uint256 t) internal pure returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(c, t))));
+    }
+
+    function par(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? keccak256(abi.encodePacked(a, b)) : keccak256(abi.encodePacked(b, a));
+    }
+
+    /// publica uma árvore de 2 folhas (ana, bia) e devolve as provas
+    function publica2(uint64 blocos, uint256 tA, uint256 tB) internal returns (bytes32[] memory pA, bytes32[] memory pB) {
+        bytes32 fA = folha(ana, tA);
+        bytes32 fB = folha(bia, tB);
+        vm.prank(servidor);
+        grao.publicar(blocos, tA + tB, par(fA, fB), HB);
+        pA = new bytes32[](1); pA[0] = fB;
+        pB = new bytes32[](1); pB[0] = fA;
+    }
+
+    // ----------------------------------------------------------------- curva
+
+    function test_nomeSimbolo() public view {
+        assertEq(grao.symbol(), "GRAO");
+        assertEq(grao.name(), unicode"Grão");
+        assertEq(grao.decimals(), 18);
+        assertEq(grao.totalSupply(), 0, "lancamento justo: zero em circulacao");
+    }
+
+    function test_curva() public view {
+        assertEq(grao.emissaoAte(0), 0);
+        uint256 r1 = grao.recompensaDoBloco(1);
+        assertApproxEqRel(r1, 6_593.8e18, 0.001e18, "primeiro bloco ~6.594 GRAO");
+        assertApproxEqRel(grao.emissaoAte(1_051_200), 5_000_000_000e18, 1e9, "meia-vida: metade");
+        assertApproxEqRel(grao.emissaoAte(2_102_400), 7_500_000_000e18, 1e9, "duas meias-vidas: 75%");
+        assertApproxEqRel(grao.recompensaDoBloco(1_051_200), r1 / 2, 0.0001e18, "recompensa cai pela metade");
+        assertLe(grao.emissaoAte(type(uint64).max), grao.MAXIMO(), "nunca passa de 10 bilhoes");
+        assertEq(grao.emissaoAte(100 * 1_051_200), grao.MAXIMO());
+    }
+
+    function testFuzz_curvaMonotona(uint64 n) public view {
+        n = uint64(bound(n, 1, 80_000_000));
+        assertGe(grao.emissaoAte(n), grao.emissaoAte(n - 1));
+        assertLe(grao.emissaoAte(n), grao.MAXIMO());
+        // cada bloco paga menos (ou igual) que o anterior
+        if (n > 1) assertLe(grao.recompensaDoBloco(n), grao.recompensaDoBloco(n - 1) + 1e11); // arredondamento < 0,0000001 GRAO
+    }
+
+    // ------------------------------------------------------------- publicação
+
+    function test_soServidorPublica() public {
+        vm.warp(T0 + 600);
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        vm.prank(ana);
+        grao.publicar(1, 1, bytes32(uint256(1)), HB);
+    }
+
+    function test_naoInventaBlocos() public {
+        vm.warp(T0 + 10 * 60 + 59); // 10 minutos completos
+        vm.startPrank(servidor);
+        vm.expectRevert(Grao.BlocosDemais.selector);
+        grao.publicar(11, 0, bytes32(0), HB);
+        grao.publicar(10, 0, bytes32(0), HB);
+        vm.stopPrank();
+    }
+
+    function test_naoDistribuiAcimaDaCurva() public {
+        vm.warp(T0 + 3600);
+        uint256 limite = grao.emissaoAte(5);
+        vm.startPrank(servidor);
+        vm.expectRevert(Grao.AcimaDaCurva.selector);
+        grao.publicar(5, limite + 1, bytes32(uint256(1)), HB);
+        grao.publicar(5, limite, bytes32(uint256(1)), HB);
+        vm.stopPrank();
+    }
+
+    function test_naoVoltaAtras() public {
+        vm.warp(T0 + 3600);
+        vm.startPrank(servidor);
+        grao.publicar(5, 100, bytes32(uint256(1)), HB);
+        vm.expectRevert(Grao.Retrocesso.selector);
+        grao.publicar(4, 100, bytes32(uint256(1)), HB);
+        vm.expectRevert(Grao.Retrocesso.selector);
+        grao.publicar(5, 99, bytes32(uint256(1)), HB);
+        vm.stopPrank();
+    }
+
+    // ------------------------------------------------------------------ saque
+
+    function test_sacar() public {
+        vm.warp(T0 + 3600);
+        uint256 lim = grao.emissaoAte(3);
+        uint256 tA = (lim * 2) / 3;
+        uint256 tB = lim - tA;
+        (bytes32[] memory pA, bytes32[] memory pB) = publica2(3, tA, tB);
+
+        // qualquer um paga a taxa; o GRAO vai sempre para a conta da folha
+        vm.prank(bia);
+        grao.sacar(ana, tA, pA);
+        assertEq(grao.balanceOf(ana), tA);
+        assertEq(grao.balanceOf(bia), 0);
+
+        vm.expectRevert(Grao.NadaASacar.selector);
+        grao.sacar(ana, tA, pA);
+
+        grao.sacar(bia, tB, pB);
+        assertEq(grao.totalSupply(), lim);
+        assertLe(grao.totalSupply(), grao.emissaoAte(grao.blocos()));
+    }
+
+    function test_provaFalsa() public {
+        vm.warp(T0 + 3600);
+        (bytes32[] memory pA,) = publica2(2, 100e18, 50e18);
+        vm.expectRevert(Grao.ProvaInvalida.selector);
+        grao.sacar(ana, 200e18, pA); // aumentar o próprio total
+        vm.expectRevert(Grao.ProvaInvalida.selector);
+        grao.sacar(loja, 100e18, pA); // usar a prova de outra pessoa
+    }
+
+    function test_saqueAcumulado() public {
+        vm.warp(T0 + 3600);
+        (bytes32[] memory pA,) = publica2(2, 100e18, 0);
+        grao.sacar(ana, 100e18, pA);
+        // no dia seguinte, ana minerou mais
+        (pA,) = publica2(4, 250e18, 0);
+        grao.sacar(ana, 250e18, pA);
+        assertEq(grao.balanceOf(ana), 250e18, "recebe so a diferenca");
+    }
+
+    // -------------------------------------------------------------- pagamento
+
+    function _comSaldo() internal returns (uint256 lim) {
+        vm.warp(T0 + 3600);
+        lim = grao.emissaoAte(2);
+        (bytes32[] memory pA,) = publica2(2, lim, 0);
+        grao.sacar(ana, lim, pA);
+    }
+
+    function test_pagarTudoParaQuemVende() public {
+        _comSaldo();
+        uint256 antes = grao.totalSupply();
+        vm.prank(ana);
+        grao.pagar(loja, 100e18, 0, 0, keccak256("pedido-parceiro"));
+        assertEq(grao.balanceOf(loja), 100e18, "parceiro recebe 100%");
+        assertEq(grao.totalSupply(), antes, "nada queimado");
+        assertEq(grao.reciclado(), 0);
+    }
+
+    function test_pagarMetadeQueimaMetadeMineradores() public {
+        _comSaldo();
+        uint256 antes = grao.totalSupply();
+        vm.prank(ana);
+        grao.pagar(loja, 10e18, 5000, 5000, keccak256("pedido-42"));
+        assertEq(grao.balanceOf(loja), 0, "quem vende abriu mao");
+        assertEq(antes - grao.totalSupply(), 5e18, "5 queimados");
+        assertEq(grao.balanceOf(address(grao)), 5e18, "5 no caixa dos mineradores");
+        assertEq(grao.reciclado(), 5e18);
+    }
+
+    function test_pagarDivisaoMista() public {
+        _comSaldo();
+        uint256 antes = grao.totalSupply();
+        vm.expectEmit(true, true, true, true);
+        emit Grao.Pago(ana, loja, keccak256("p1"), 100e18, 50e18, 25e18, 25e18);
+        vm.prank(ana);
+        grao.pagar(loja, 100e18, 2500, 2500, keccak256("p1"));
+        assertEq(grao.balanceOf(loja), 50e18);
+        assertEq(antes - grao.totalSupply(), 25e18);
+        assertEq(grao.reciclado(), 25e18);
+    }
+
+    function test_pagarArredondamentoFicaComQuemVende() public {
+        _comSaldo();
+        vm.prank(ana);
+        grao.pagar(loja, 3, 3333, 3333, bytes32(0)); // 3 wei: 0 queima, 0 mineradores
+        assertEq(grao.balanceOf(loja), 3);
+    }
+
+    function test_pagarRecusas() public {
+        _comSaldo();
+        vm.startPrank(ana);
+        vm.expectRevert(Grao.DivisaoInvalida.selector);
+        grao.pagar(loja, 1e18, 6000, 5000, bytes32(0));
+        vm.expectRevert(Grao.ValorInvalido.selector);
+        grao.pagar(loja, 0, 0, 0, bytes32(0));
+        vm.expectRevert(Grao.RecebedorInvalido.selector);
+        grao.pagar(address(0), 1e18, 0, 0, bytes32(0));
+        vm.expectRevert(Grao.RecebedorInvalido.selector);
+        grao.pagar(address(grao), 1e18, 0, 0, bytes32(0));
+        // 100% queima/mineradores dispensa recebedor
+        grao.pagar(address(0), 1e18, 10000, 0, bytes32(0));
+        vm.stopPrank();
+        vm.expectRevert();
+        vm.prank(bia);
+        grao.pagar(loja, 1e18, 0, 0, bytes32(0)); // sem saldo
+    }
+
+    function test_parceiroRecebePorTransferenciaComum() public {
+        _comSaldo();
+        vm.prank(ana);
+        grao.transfer(loja, 7e18); // um parceiro nem precisa usar pagar()
+        assertEq(grao.balanceOf(loja), 7e18);
+    }
+
+    function test_recicladoVaiParaMineradoresSemImprimirAMais() public {
+        uint256 lim = _comSaldo();
+        vm.prank(ana);
+        grao.pagar(address(0), 100e18, 5000, 5000, bytes32(0)); // 50 voltam
+
+        // mesma quantidade de blocos: só pode distribuir o que voltou
+        bytes32 fA = folha(ana, lim);
+        bytes32 fB = folha(bia, 50e18);
+        vm.prank(servidor);
+        grao.publicar(2, lim + 50e18, par(fA, fB), HB);
+        bytes32[] memory pB = new bytes32[](1); pB[0] = fA;
+        uint256 antes = grao.totalSupply();
+        grao.sacar(bia, 50e18, pB);
+        assertEq(grao.balanceOf(bia), 50e18);
+        assertEq(grao.totalSupply(), antes, "pago com o reciclado, nada novo impresso");
+        assertEq(grao.emitido(), lim);
+
+        // e nem 1 wei a mais que o reciclado
+        bytes32 fB2 = folha(bia, 50e18 + 1);
+        vm.expectRevert(Grao.AcimaDaCurva.selector);
+        vm.prank(servidor);
+        grao.publicar(2, lim + 50e18 + 1, par(fA, fB2), HB);
+    }
+
+    // ---------------------------------------------------------- administração
+
+    function test_administracao() public {
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        vm.prank(ana);
+        grao.trocarPublicador(ana);
+        grao.trocarPublicador(bia);
+        assertEq(grao.publicador(), bia);
+        vm.expectRevert(Grao.EnderecoInvalido.selector);
+        grao.trocarPublicador(address(0));
+        grao.renunciarDono();
+        assertEq(grao.dono(), address(0));
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.trocarPublicador(ana);
+    }
+
+    function test_donoSeparadoDeQuemPublica() public {
+        vm.prank(bia); // quem manda a transação de publicação do contrato
+        Grao g = new Grao(ana, servidor, T0);
+        assertEq(g.dono(), ana);
+        vm.prank(bia);
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        g.trocarPublicador(bia);
+        vm.prank(ana);
+        g.trocarPublicador(bia);
+        assertEq(g.publicador(), bia);
+        vm.expectRevert(Grao.EnderecoInvalido.selector);
+        new Grao(address(0), servidor, T0);
+        vm.expectRevert(Grao.EnderecoInvalido.selector);
+        new Grao(ana, address(0), T0);
+    }
+
+    function test_trocaDeDonoEmDoisPassos() public {
+        grao.trocarDono(address(0xBAD)); // digitado errado
+        assertEq(grao.dono(), address(this)); // nada mudou ainda
+        vm.prank(ana);
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.aceitarDono();
+        grao.trocarDono(ana); // corrige
+        vm.prank(address(0xBAD));
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.aceitarDono(); // o errado perdeu a vez
+        vm.prank(ana);
+        grao.aceitarDono();
+        assertEq(grao.dono(), ana);
+        assertEq(grao.donoPendente(), address(0));
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.trocarPublicador(bia); // o antigo não manda mais
+        vm.prank(ana);
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.aceitarDono(); // não dá para aceitar de novo
+    }
+
+    function test_ancoraDoHashDoBloco() public {
+        vm.warp(T0 + 600);
+        bytes32 h1 = keccak256("bloco 3");
+        vm.expectEmit(true, false, false, true);
+        emit Grao.Publicado(1, 3, 10, bytes32(uint256(7)), h1);
+        vm.prank(servidor);
+        grao.publicar(3, 10, bytes32(uint256(7)), h1);
+        assertEq(grao.hashBloco(), h1);
+        bytes32 h2 = keccak256("bloco 9");
+        vm.prank(servidor);
+        grao.publicar(9, 20, bytes32(uint256(8)), h2);
+        assertEq(grao.hashBloco(), h2);
+        assertEq(grao.blocos(), 9);
+        vm.prank(ana);
+        vm.expectRevert(Grao.NaoAutorizado.selector);
+        grao.publicar(9, 20, bytes32(uint256(8)), bytes32(0)); // só o servidor ancora
+    }
+}
+
+/// Invariante: aconteça o que acontecer, o GRAO em circulação nunca passa da curva.
+contract Manipulador is Test {
+    Grao public grao;
+    address servidor;
+    uint64 public blocos;
+    address[3] contas = [address(0xA1), address(0xB1), address(0xC1)];
+    uint256[3] totais;
+
+    constructor(Grao g, address s) { grao = g; servidor = s; }
+
+    function minerar(uint8 quem, uint64 nBlocos, uint256 frac) external {
+        nBlocos = uint64(bound(nBlocos, 1, 2000));
+        vm.warp(block.timestamp + uint256(nBlocos) * 60);
+        blocos += nBlocos;
+        uint256 lim = grao.emissaoAte(blocos) + grao.reciclado();
+        uint256 soma = totais[0] + totais[1] + totais[2];
+        if (lim <= soma) return;
+        uint256 extra = ((lim - soma) * bound(frac, 0, 1e18)) / 1e18;
+        totais[quem % 3] += extra;
+        // árvore de 3 folhas: (f0,f1) e f2
+        bytes32 f0 = _f(0); bytes32 f1 = _f(1); bytes32 f2 = _f(2);
+        vm.prank(servidor);
+        grao.publicar(blocos, soma + extra, _par(_par(f0, f1), f2), keccak256(abi.encode(blocos)));
+    }
+
+    function sacar(uint8 quem) external {
+        uint256 i = quem % 3;
+        if (totais[i] <= grao.sacado(contas[i])) return;
+        bytes32[] memory p = new bytes32[](i == 2 ? 1 : 2);
+        if (i == 0) { p[0] = _f(1); p[1] = _f(2); }
+        else if (i == 1) { p[0] = _f(0); p[1] = _f(2); }
+        else { p[0] = _par(_f(0), _f(1)); }
+        grao.sacar(contas[i], totais[i], p);
+    }
+
+    function pagar(uint8 quem, uint256 v, uint16 q, uint16 m) external {
+        address c = contas[quem % 3];
+        uint256 s = grao.balanceOf(c);
+        if (s == 0) return;
+        q = uint16(bound(q, 0, 10_000));
+        m = uint16(bound(m, 0, 10_000 - q));
+        vm.prank(c);
+        grao.pagar(contas[(uint256(quem) + 1) % 3], bound(v, 1, s), q, m, bytes32(0));
+    }
+
+    function _f(uint256 i) internal view returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(contas[i], totais[i]))));
+    }
+
+    function _par(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? keccak256(abi.encodePacked(a, b)) : keccak256(abi.encodePacked(b, a));
+    }
+}
+
+contract GraoInvariante is Test {
+    Grao grao;
+    Manipulador m;
+
+    function setUp() public {
+        vm.warp(1_800_000_000);
+        grao = new Grao(address(this), address(0x5E), 1_800_000_000);
+        m = new Manipulador(grao, address(0x5E));
+        targetContract(address(m));
+    }
+
+    function invariant_nuncaPassaDaCurva() public view {
+        assertLe(grao.emitido(), grao.emissaoAte(grao.blocos()));
+        assertLe(grao.totalSupply(), grao.MAXIMO());
+        assertLe(grao.pago(), grao.distribuido());
+    }
+}

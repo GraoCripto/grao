@@ -1,0 +1,44 @@
+titulo: Minha carteira — GRAO
+descricao: Veja quanto GRAO você minerou, ligue sua mineração a uma carteira e saque para a MetaMask.
+scripts: pagina-carteira
+---
+<h1>Minha carteira</h1>
+<p class="lead">O GRAO minerado vai se acumulando aqui. De tempos em tempos (hoje, a cada 4 horas), o total de todo mundo é registrado no contrato. Cada registro confirma <strong>500 blocos (8 horas e 20 minutos)</strong> depois, e a partir daí você pode sacar para a sua carteira quando quiser. Enquanto não confirma, o GRAO aparece como <strong>pendente</strong>.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <label for="c-endereco">Endereço que minerou (sua MetaMask ou a identidade temporária do navegador)</label>
+  <input type="text" id="c-endereco" placeholder="0x..." autocomplete="off" spellcheck="false">
+  <div class="botoes"><button class="botao secundario" id="c-consultar">Consultar</button></div>
+</div>
+
+<div id="c-resultado" class="oculto">
+  <div class="saldo-grade">
+    <div class="saldo s-min"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 20 10"/><path d="M17 7 6 18l-2 2"/><path d="M9 3c4 0 8 2 12 8"/></svg></span>Grãos minerados</div><div class="saldo-valor"><span id="c-minerado">0</span></div><div class="saldo-sub">GRAO, em <span id="c-blocos">0</span> blocos</div></div>
+    <div class="saldo s-pend"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Pendentes</div><div class="saldo-valor"><span id="c-pendente">0</span></div><div class="saldo-sub" id="c-pendente-quando">confirmam 500 blocos (8h20) depois do registro</div></div>
+    <div class="saldo s-disp"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>Disponíveis para saque</div><div class="saldo-valor"><span id="c-disponivel">0</span></div><div class="saldo-sub">GRAO já confirmados, pode sacar</div></div>
+    <div class="saldo s-sac"><div class="saldo-topo"><span class="saldo-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></span>Já sacados</div><div class="saldo-valor"><span id="c-sacado">0</span></div><div class="saldo-sub">GRAO na sua carteira</div></div>
+  </div>
+  <p class="suave" id="c-epoca" style="margin-top:8px"></p>
+
+  <div class="cartao oculto" style="margin-top:14px" id="c-vincular">
+    <h3>Este endereço é a identidade temporária do navegador</h3>
+    <p class="suave">Ele <strong>não é uma carteira</strong> (não é a sua MetaMask). Foi criado quando você clicou em "Começar sem carteira" e só existe neste navegador. Para sacar, ligue-o à sua carteira: tudo o que ele minerou, e o que ainda minerar, passa a ir para ela.</p>
+    <p class="suave">Copie o endereço da sua MetaMask (no topo dela, começa com 0x) e cole abaixo. O navegador assina o pedido sozinho, sem pedir nada à MetaMask.</p>
+    <label for="c-destino">Endereço da sua MetaMask (vai receber o GRAO)</label>
+    <input type="text" id="c-destino" placeholder="0x..." autocomplete="off" spellcheck="false">
+    <div class="botoes"><button class="botao" id="c-vincular-botao">Ligar à minha carteira</button></div>
+    <p class="suave" id="c-vincular-status"></p>
+  </div>
+
+  <div class="cartao" style="margin-top:14px">
+    <h3>Sacar para a carteira</h3>
+    <p class="suave" id="c-destino-texto" style="overflow-wrap:anywhere"></p>
+    <p class="suave">O saque é feito pela sua carteira (MetaMask ou parecida) e custa uns centavos de taxa da rede. Não existe valor mínimo.</p>
+    <div class="botoes">
+      <button class="botao" id="c-conectar">Conectar carteira</button>
+      <button class="botao oculto" id="c-sacar">Sacar</button>
+      <button class="botao secundario oculto" id="c-adicionar">Mostrar GRAO na carteira</button>
+    </div>
+    <p id="c-saque-status" class="suave"></p>
+  </div>
+</div>

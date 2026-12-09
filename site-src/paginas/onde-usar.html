@@ -1,0 +1,38 @@
+titulo: Onde usar GRAO
+descricao: Sites que aceitam Grão (GRAO) e onde você também pode minerar enquanto navega.
+scripts:
+---
+<h1>Onde usar</h1>
+<p class="lead">O GRAO vale pelo que dá para fazer com ele. Estes são os lugares ligados ao GRAO. Cada um mostra, antes de você pagar, quanto do pagamento é queimado e quanto vai para os mineradores.</p>
+
+<div class="grade-2" style="margin-top:20px">
+  <div class="cartao">
+    <h3>Cifrix</h3>
+    <p class="suave">Eleições, bolsa, loterias e índices econômicos.</p>
+    <p><strong>Minerar enquanto lê</strong> · <span class="suave">em breve</span></p>
+    <p><strong>Pagar com GRAO</strong> · <span class="suave">em breve: planilhas de dados, alertas e navegação sem anúncios</span></p>
+  </div>
+  <div class="cartao">
+    <h3>Kivrax</h3>
+    <p class="suave">Sistemas de gestão para loteamentos, clínicas, academias e óticas.</p>
+    <p><strong>Desconto na mensalidade pago em GRAO</strong> · <span class="suave">em breve</span></p>
+  </div>
+  <div class="cartao">
+    <h3>Tem um site?</h3>
+    <p class="suave">Qualquer site pode colocar o selo "⛏ Minerar GRAO" com uma linha de código. Os visitantes mineram para a carteira deles, só se quiserem, e nada vai para o dono do site.</p>
+    <p class="mono">&lt;script src="/selo.js" async&gt;&lt;/script&gt;</p>
+  </div>
+</div>
+<p class="aviso">Os preços em GRAO são sempre calculados a partir de um valor em reais (por exemplo, "R$ 2 em GRAO"), pelo preço do momento. Assim o serviço funciona com qualquer cotação.</p>
+
+<h2 id="lojistas">Para lojistas: como conferir um pagamento</h2>
+<div class="cartao">
+  <p class="suave">Quem paga chama a função <span class="mono">pagar(recebedor, valor, queimaBps, mineradoresBps, ref)</span> do contrato. O contrato registra um evento <span class="mono">Pago</span>, mas <strong>não confere o pedido</strong>: quem vende é que confere. Antes de entregar, confira sempre:</p>
+  <ol class="suave">
+    <li><strong>O código do pedido (<span class="mono">ref</span>)</strong> é o que você gerou para esse pedido, único e difícil de adivinhar (por exemplo, 32 bytes aleatórios). Nunca aceite o mesmo <span class="mono">ref</span> duas vezes.</li>
+    <li><strong>O recebedor</strong> é o seu endereço. Qualquer pessoa pode emitir um <span class="mono">Pago</span> com o seu <span class="mono">ref</span> pagando outra pessoa: isso não é pagamento para você.</li>
+    <li><strong>O valor</strong> é pelo menos o preço, e a divisão (quanto queima e quanto vai para os mineradores) é a que você combinou. Se você conta com receber um valor líquido, confira <span class="mono">paraRecebedor</span>.</li>
+    <li><strong>Confirmações:</strong> espere alguns blocos da rede Base antes de entregar. O servidor do Grão só mostra um pagamento depois de 5 blocos (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), mas o ideal é ler o evento direto da rede.</li>
+  </ol>
+  <p class="aviso"><strong>Nunca mande GRAO direto para o endereço do contrato</strong> (com uma transferência comum, fora da função de pagar). Esse GRAO não é de ninguém: fica parado no contrato para sempre e não volta, nem para quem mandou.</p>
+</div>

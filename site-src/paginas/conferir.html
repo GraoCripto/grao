@@ -1,0 +1,32 @@
+titulo: Conferir o Grão — GRAO
+descricao: Refaça você mesmo, no seu navegador, todos os blocos, a divisão e as raízes gravadas no contrato, sem confiar no servidor do Grão.
+scripts: pagina-conferir
+---
+<h1>Conferir o Grão</h1>
+<p class="lead">Não confie no servidor do Grão: confira. Esta página baixa os blocos e os registros, lê os eventos direto da rede Base e refaz tudo no seu navegador, do primeiro bloco até a raiz gravada no contrato.</p>
+
+<div class="cartao" style="margin-top:20px">
+  <h3>O que é conferido</h3>
+  <ul class="suave">
+    <li><strong>Cada bloco:</strong> a recompensa segue a curva, a divisão entre os mineradores bate com o esforço de cada um, e o hash encadeado é refeito. O hash do último bloco de cada registro tem que ser igual ao gravado no contrato.</li>
+    <li><strong>Cada registro no contrato:</strong> a raiz de Merkle é refeita da lista de saldos e comparada com a do evento na rede, junto com os blocos, o total e a transação.</li>
+    <li><strong>A divisão por endereço</strong> (registros com diário, do formato v2): o que cada um minerou, a divisão do GRAO reciclado dos pagamentos, os vínculos de identidade com carteira (com a assinatura de cada um) e a passagem de saldo de identidades ligadas depois. Tudo refeito do zero e comparado com a lista de saldos.</li>
+    <li><strong>Cada saque:</strong> ninguém sacou mais do que o registro em vigor dava.</li>
+  </ul>
+  <p class="suave">O que não dá para conferir aqui está escrito em <a href="/limitacoes">Limitações</a>: por exemplo, o trabalho de cada minerador só pode ser refeito share por share nos blocos a partir de 05/12/2026.</p>
+  <label for="k-rpc">RPC da rede Base (pode trocar por outra que aceite <span class="mono">eth_getLogs</span>)</label>
+  <input type="text" id="k-rpc" value="https://base-rpc.publicnode.com" spellcheck="false" autocomplete="off">
+  <div class="botoes"><button class="botao" id="k-conferir">Conferir agora</button></div>
+  <p class="suave" id="k-progresso"></p>
+</div>
+
+<div id="k-resultado" class="oculto" style="margin-top:14px">
+  <div class="cartao" id="k-veredito"></div>
+  <h2>Registro por registro</h2>
+  <div id="k-registros"></div>
+</div>
+
+<div class="cartao" style="margin-top:14px">
+  <h3>No computador</h3>
+  <p class="suave">A mesma conferência roda fora do navegador, só com o Node.js 18 ou mais novo: baixe <a href="/download/grao-conferir.mjs" download>grao-conferir.mjs</a> e rode <span class="mono">node grao-conferir.mjs</span>. Para usar outra RPC: <span class="mono">node grao-conferir.mjs --rpc https://…</span>. O código está no próprio arquivo, sem nada para instalar.</p>
+</div>

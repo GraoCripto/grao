@@ -1,0 +1,14 @@
+{
+  "name": "grao",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "node scripts/montar.mjs",
+    "unidade": "node testes/unidade.mjs"
+  },
+  "devDependencies": {
+    "@openzeppelin/merkle-tree": "^1.0.8",
+    "esbuild": "^0.25.5",
+    "viem": "^2.31.0"
+  }
+}

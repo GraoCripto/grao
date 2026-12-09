@@ -1,0 +1,35 @@
+titulo: Blocos do Grão — explorador
+descricao: Todos os blocos do Grão desde o primeiro: hora, desafio, recompensa, quem minerou e o registro de cada um no contrato.
+scripts: pagina-blocos
+---
+<h1>Blocos</h1>
+<p class="lead">Todos os blocos do Grão, do mais novo ao primeiro. Clique num bloco para ver quem minerou e quanto cada um ganhou.</p>
+
+<section class="grade grade-numeros" aria-label="Rede agora" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Altura (último bloco)</div><div class="numero" id="b-altura">—</div></div>
+  <div class="cartao"><div class="rotulo">Recompensa do próximo bloco</div><div class="numero" id="b-recompensa">—</div></div>
+  <div class="cartao"><div class="rotulo">Minerando agora</div><div class="numero" id="b-agora">—</div><div class="rotulo" id="b-taxa"></div></div>
+  <div class="cartao"><div class="rotulo">GRAO criado até agora</div><div class="numero" id="b-emitido">—</div><div class="rotulo" id="b-emitido-pct"></div></div>
+</section>
+
+<form class="busca-bloco" id="b-busca" role="search">
+  <label for="b-numero" class="oculto-visual">Ir para o bloco</label>
+  <input type="text" id="b-numero" inputmode="numeric" placeholder="Ir para o bloco nº…" autocomplete="off">
+  <button class="botao secundario" type="submit">Ver bloco</button>
+</form>
+
+<div id="b-detalhe" class="cartao oculto" style="margin-top:14px"></div>
+
+<div class="tabela-rola" style="margin-top:14px"><table class="tabela-explorador">
+  <thead><tr>
+    <th>Bloco</th><th>Data e hora</th><th class="so-largo">Hash</th><th class="dir">Recompensa</th>
+    <th class="dir so-largo">Mineradores</th><th class="dir so-largo">Hashes</th><th class="so-largo">Maior parte</th><th>Registro</th>
+  </tr></thead>
+  <tbody id="b-lista"><tr><td colspan="8" class="suave">Carregando…</td></tr></tbody>
+</table></div>
+<div class="paginacao">
+  <button class="botao secundario" id="b-novos">← Mais novos</button>
+  <span class="suave" id="b-pagina"></span>
+  <button class="botao secundario" id="b-antigos">Mais antigos →</button>
+</div>
+<p class="suave" style="margin-top:16px">Cada bloco é um minuto em que alguém minerou. Minutos sem ninguém não viram bloco. O <strong>hash</strong> de cada bloco é calculado a partir do conteúdo dele (número, minuto, desafio, recompensa, quem minerou e quanto ganhou) e do hash do bloco anterior. Por isso os blocos ficam encadeados: mudar um bloco antigo mudaria o hash dele e o de todos os seguintes. Em cada bloco, o botão "Conferir este hash" recalcula tudo no seu navegador. O <strong>registro</strong> mostra em qual publicação no contrato o bloco entrou; antes disso, ele aparece como "aguardando".</p>

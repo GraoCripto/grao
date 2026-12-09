@@ -1,0 +1,18 @@
+titulo: Withdrawals — GRAO
+descricao: Every GRAO withdrawal ever made from the Grão contract, read straight from the Base blockchain.
+scripts: pagina-saques
+---
+<h1>Withdrawals</h1>
+<p class="lead">Every GRAO withdrawal ever made from the contract, newest first. The list is read straight from the Base blockchain (the <span class="mono">Sacado</span> event); each row links to its transaction so you can check it. Buys, sells and transfers are in the <a href="/en/livro">Ledger</a>.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Total withdrawn</div><div class="numero" id="s-total">—</div><div class="rotulo">GRAO</div></div>
+  <div class="cartao"><div class="rotulo">Withdrawals</div><div class="numero" id="s-saques">—</div><div class="rotulo" id="s-lido">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Wallets that withdrew</div><div class="numero" id="s-contas">—</div><div class="rotulo"><a href="/en/carteira">Withdraw yours</a></div></div>
+</div>
+
+<div class="tabela-rola" style="margin-top:14px"><table>
+  <thead><tr><th>When</th><th>Wallet</th><th class="dir">Withdrew</th><th class="dir so-largo">Wallet total</th><th>Transaction</th></tr></thead>
+  <tbody id="s-lista"><tr><td colspan="5" class="suave">Loading…</td></tr></tbody>
+</table></div>
+<p class="dica">"Wallet total" is how much that wallet had withdrawn in all, adding up all its withdrawals up to that moment. Each person's GRAO can only be withdrawn to their own wallet, with the registration proof.</p>

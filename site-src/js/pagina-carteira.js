@@ -1,0 +1,224 @@
+import { createPublicClient, custom, http, parseAbi, encodeFunctionData } from 'viem';
+import { $, pedir, estado, ehEndereco, formatarGrao, inteiro, exploradorTx, curto, t, LOCALE, EN, erroTxt } from './util.js';
+import { contaSalva, ehIdentidadeLocal, assinarVinculo } from './identidade.js';
+
+// número grande com as casas decimais menores: 596.626<small>,8192</small>
+function grao4(id, wei) {
+  const e = $(id);
+  if (wei === null || wei === undefined) { e.textContent = '—'; return; }
+  const txt = formatarGrao(wei, 4);
+  const sep = EN ? '.' : ',';
+  const i = txt.lastIndexOf(sep);
+  if (i < 0) { e.textContent = txt; return; }
+  const dec = document.createElement('span');
+  dec.className = 'dec';
+  dec.textContent = txt.slice(i);
+  e.replaceChildren(txt.slice(0, i), dec);
+}
+
+const abi = parseAbi([
+  'function sacar(address conta, uint256 total, bytes32[] prova)',
+  'function sacado(address) view returns (uint256)',
+  // o registro proposto só vale depois da espera (500 blocos); esta é a raiz que vale agora
+  'function registroEmVigor() view returns (uint64 epoca_, uint64 blocos_, uint256 distribuido_, bytes32 raiz_, bytes32 hashBloco_)',
+]);
+const REDES = {
+  8453: { chainId: '0x2105', chainName: 'Base', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'] },
+  84532: { chainId: '0x14a34', chainName: 'Base Sepolia', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://sepolia.base.org'], blockExplorerUrls: ['https://sepolia.basescan.org'] },
+};
+
+// leitura sem carteira conectada (quanto já foi sacado): RPC pública da rede
+const RPC_PUBLICA = { 8453: 'https://mainnet.base.org', 84532: 'https://sepolia.base.org', 31337: 'http://127.0.0.1:8545' };
+const hora = (s) => new Date(s * 1000).toLocaleString(LOCALE, { ...(EN ? {} : { timeZone: 'America/Sao_Paulo' }), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+let atual = null; // { conta, destino }
+let carteira = null; // { conta, wallet, leitor }
+
+async function consultar() {
+  const c = $('c-endereco').value.trim();
+  if (!ehEndereco(c)) { $('c-endereco').focus(); return; }
+  const [r, e] = await Promise.all([pedir(`/api/conta/${c.toLowerCase()}`), estado(true)]);
+  atual = { conta: r.conta, destino: r.destino, estado: e };
+  $('c-resultado').classList.remove('oculto');
+  grao4('c-minerado', r.minerado);
+  $('c-blocos').textContent = inteiro(r.blocos);
+  // os quatro números são do endereço que RECEBE (a carteira ligada, se houver)
+  const confirmado = BigInt(r.noDestinoPublicado);
+  // o "acumulado" do destino só soma no momento do registro; para quem minera direto na própria
+  // carteira, o minerado inclui também os blocos depois do último registro
+  let acumulado = BigInt(r.noDestinoAcumulado);
+  if (r.destino === r.conta && BigInt(r.minerado) > acumulado) acumulado = BigInt(r.minerado);
+  let sacado = null;
+  if (e.contrato && RPC_PUBLICA[e.chainId]) {
+    try {
+      const leitor = createPublicClient({ transport: http(RPC_PUBLICA[e.chainId]) });
+      sacado = await leitor.readContract({ address: e.contrato, abi, functionName: 'sacado', args: [r.destino] });
+    } catch { sacado = null; }
+  }
+  const pendente = acumulado > confirmado ? acumulado - confirmado : 0n;
+  grao4('c-pendente', pendente);
+  grao4('c-disponivel', sacado === null ? confirmado : confirmado > sacado ? confirmado - sacado : 0n);
+  grao4('c-sacado', sacado);
+  // quando o pendente libera: cada registro que espera libera a diferença para o anterior
+  const lib = (r.liberacoes || []).map((x) => ({ ...x, total: BigInt(x.total) }));
+  let antes = confirmado, prox = null;
+  for (const x of lib) { if (x.total > antes) { prox = prox || { valor: x.total - antes, quando: x.validaEm }; } if (x.total > antes) antes = x.total; }
+  const foraDeRegistro = acumulado > antes ? acumulado - antes : 0n;
+  const cadaH = e.registroACadaMin ? Math.round(e.registroACadaMin / 60) : null;
+  $('c-pendente-quando').textContent = prox
+    ? t(`${formatarGrao(prox.valor, 4)} liberam em ${hora(prox.quando)}`, `${formatarGrao(prox.valor, 4)} unlock at ${hora(prox.quando)}`) + (foraDeRegistro > 0n ? t(`; o resto entra no próximo registro${cadaH ? ` (a cada ${cadaH} h)` : ''}`, `; the rest goes into the next registration${cadaH ? ` (every ${cadaH} h)` : ''}`) : '')
+    : pendente > 0n ? t(`entram no próximo registro${cadaH ? ` (a cada ${cadaH} h)` : ''} e confirmam 500 blocos (8h20) depois`, `go into the next registration${cadaH ? ` (every ${cadaH} h)` : ''} and confirm 500 blocks (8h20) later`) : t('nada esperando', 'nothing waiting');
+  $('c-epoca').textContent = e.epoca
+    ? t(`Registro em vigor no contrato: #${e.epoca.numero}, valendo desde ${hora(e.epoca.validaEm)}.`, `Valid registration in the contract: #${e.epoca.numero}, valid since ${hora(e.epoca.validaEm)}.`) + (lib.length ? t(` ${lib.length} registro(s) esperando confirmar.`, ` ${lib.length} registration(s) waiting to confirm.`) : '')
+    : (lib.length ? t(`O primeiro registro já foi proposto e confirma em ${hora(lib[0].validaEm)}.`, `The first registration has been proposed and confirms at ${hora(lib[0].validaEm)}.`) : t('Nenhum registro no contrato ainda.', 'No registration in the contract yet.'));
+  const local = ehIdentidadeLocal(r.conta);
+  const ligado = r.destino !== r.conta;
+  $('c-vincular').classList.toggle('oculto', !(local && !ligado));
+  $('c-destino-texto').textContent = ligado
+    ? t(`Esta identidade está ligada à carteira ${r.destino}. O saque vai para ela.`, `This identity is linked to wallet ${r.destino}. Withdrawals go there.`)
+    : local
+      ? t('Primeiro ligue esta identidade temporária à sua carteira (acima). Depois o saque fica disponível aqui.', 'First link this temporary identity to your wallet (above). Then withdrawal becomes available here.')
+      : t(`O saque vai para ${r.destino}.`, `Withdrawals go to ${r.destino}.`);
+  if (carteira) await verSaque();
+}
+
+$('c-consultar').onclick = () => consultar().catch((e) => alert(e.message));
+$('c-endereco').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('c-consultar').click(); });
+
+$('c-vincular-botao').onclick = async () => {
+  const destino = $('c-destino').value.trim();
+  const st = $('c-vincular-status');
+  if (!ehEndereco(destino)) { st.textContent = t('Endereço inválido.', 'Invalid address.'); return; }
+  try {
+    const { proxima } = await pedir(`/api/vinculo/${atual.conta}`);
+    const assinatura = await assinarVinculo(atual.conta, destino, proxima);
+    await pedir('/api/vincular', { conta: atual.conta, destino, assinatura, ordem: proxima });
+    st.textContent = t('Pronto! Tudo o que esta identidade minerou vai para essa carteira a partir do próximo registro no contrato.', 'Done! Everything this identity mined goes to that wallet from the next registration in the contract on.');
+    await consultar();
+  } catch (e) { st.textContent = t('Não deu certo: ', 'It did not work: ') + erroTxt(e.message); }
+};
+
+async function trocarRede(chainId) {
+  const hex = '0x' + chainId.toString(16);
+  try {
+    await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
+  } catch (e) {
+    if (e.code === 4902 && REDES[chainId]) await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [REDES[chainId]] });
+    else throw e;
+  }
+}
+
+$('c-conectar').onclick = async () => {
+  const st = $('c-saque-status');
+  if (!window.ethereum) { st.textContent = t('Nenhuma carteira encontrada neste navegador. Instale a MetaMask (ou abra este site pelo navegador do app da carteira).', 'No wallet found in this browser. Install MetaMask (or open this site in your wallet app\'s browser).'); return; }
+  try {
+    const [conta] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const e = await estado();
+    const rede = Number(await window.ethereum.request({ method: 'eth_chainId' }));
+    if (rede !== e.chainId) await trocarRede(e.chainId);
+    carteira = {
+      conta,
+      leitor: createPublicClient({ transport: custom(window.ethereum) }),
+    };
+    $('c-conectar').textContent = t('Conectado: ', 'Connected: ') + curto(conta);
+    $('c-adicionar').classList.remove('oculto');
+    if (atual) await verSaque();
+  } catch (e) { st.textContent = t('Não foi possível conectar: ', 'Could not connect: ') + (e.shortMessage || e.message); }
+};
+
+let saque = null;
+async function verSaque() {
+  const st = $('c-saque-status');
+  saque = null;
+  $('c-sacar').classList.add('oculto');
+  if (!atual || !atual.estado.contrato) { st.textContent = t('O contrato ainda não foi publicado.', 'The contract has not been deployed yet.'); return; }
+  const p = await pedir(`/api/prova/${atual.destino}`).catch(() => null);
+  if (!p || !p.prova) { st.textContent = t('Ainda não há nada confirmado no contrato para essa carteira. O que você minera entra num registro e confirma 500 blocos (8h20) depois.', 'Nothing is confirmed in the contract for this wallet yet. What you mine goes into a registration and confirms 500 blocks (8h20) later.'); return; }
+  const ja = await carteira.leitor.readContract({ address: atual.estado.contrato, abi, functionName: 'sacado', args: [atual.destino] });
+  const disponivel = BigInt(p.total) - ja;
+  if (disponivel <= 0n) { st.textContent = t(`Nada novo para sacar. Você já sacou ${formatarGrao(ja, 4)} GRAO; o pendente fica disponível quando confirmar.`, `Nothing new to withdraw. You already withdrew ${formatarGrao(ja, 4)} GRAO; the pending amount becomes available when it confirms.`); return; }
+  saque = p;
+  $('c-sacar').textContent = t(`Sacar ${formatarGrao(disponivel, 4)} GRAO`, `Withdraw ${formatarGrao(disponivel, 4)} GRAO`);
+  $('c-sacar').classList.remove('oculto');
+  st.textContent = carteira.conta.toLowerCase() === atual.destino ? '' : t(`Você vai pagar a taxa com ${curto(carteira.conta)}, mas o GRAO vai para ${curto(atual.destino)}.`, `You will pay the fee with ${curto(carteira.conta)}, but the GRAO goes to ${curto(atual.destino)}.`);
+}
+
+/**
+ * Manda a transação de saque direto pela carteira, com o mínimo de campos (a carteira preenche
+ * gás e nonce). Antes, pede a conta de novo e confere a rede: depois de trocar de rede, algumas
+ * versões da MetaMask perdem a permissão do site e recusam com o código 4100. Nesse caso pede
+ * a permissão outra vez e tenta de novo, uma vez.
+ */
+async function enviarSaque() {
+  const e = await estado();
+  let [conta] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  const rede = Number(await window.ethereum.request({ method: 'eth_chainId' }));
+  if (rede !== e.chainId) await trocarRede(e.chainId);
+  const data = encodeFunctionData({ abi, functionName: 'sacar', args: [atual.destino, BigInt(saque.total), saque.prova] });
+  const tx = { from: conta, to: e.contrato, data };
+  try {
+    return await window.ethereum.request({ method: 'eth_sendTransaction', params: [tx] });
+  } catch (err) {
+    if (err.code !== 4100) throw err;
+    await window.ethereum.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+    [conta] = await window.ethereum.request({ method: 'eth_accounts' });
+    return await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ ...tx, from: conta }] });
+  }
+}
+
+$('c-sacar').onclick = async () => {
+  const st = $('c-saque-status');
+  const b = $('c-sacar');
+  b.disabled = true;
+  let hash = null;
+  const mostrar = (texto) => {
+    st.textContent = texto;
+    const url = hash && exploradorTx(atual.estado.chainId, hash);
+    if (url) { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; a.textContent = t('Ver na rede', 'View on chain'); st.append(' ', a); }
+  };
+  try {
+    st.textContent = t('Confirme na sua carteira…', 'Confirm in your wallet…');
+    const lerSacado = () => carteira.leitor.readContract({ address: atual.estado.contrato, abi, functionName: 'sacado', args: [atual.destino] });
+    const antes = await lerSacado();
+    // a prova só vale para a raiz em vigor: se saiu um registro novo desde que a página buscou a prova,
+    // o contrato recusaria o saque (e a taxa seria perdida). Busca a prova nova antes (auditoria M6).
+    const raizAtual = (await carteira.leitor.readContract({ address: atual.estado.contrato, abi, functionName: 'registroEmVigor' }))[3];
+    if (raizAtual.toLowerCase() !== String(saque.raiz).toLowerCase()) {
+      await verSaque();
+      if (!saque || raizAtual.toLowerCase() !== String(saque.raiz).toLowerCase()) {
+        st.textContent = t('Um registro novo está saindo agora no contrato. Espere um minuto e clique em Consultar de novo.', 'A new registration is coming out in the contract right now. Wait a minute and click Look up again.');
+        return;
+      }
+      st.textContent = t('Saiu um registro novo: atualizei a prova. Confirme na sua carteira…', 'A new registration came out: the proof was updated. Confirm in your wallet…');
+    }
+    hash = await enviarSaque();
+    if (!hash || !/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error(t('a carteira não devolveu a transação', 'the wallet did not return the transaction'));
+    mostrar(t('Enviado, esperando a rede confirmar…', 'Sent, waiting for the network to confirm…'));
+    // Confere no próprio contrato: o recibo pela carteira às vezes falha mesmo com o saque feito.
+    let resultado = null;
+    for (let i = 0; i < 40 && !resultado; i++) {
+      try {
+        const r = await carteira.leitor.getTransactionReceipt({ hash });
+        if (r) resultado = r.status;
+      } catch {}
+      if (!resultado && (await lerSacado().catch(() => antes)) > antes) resultado = 'success';
+      if (!resultado) await new Promise((ok) => setTimeout(ok, 3000));
+    }
+    await consultar().catch(() => {}); // atualiza os números e o botão
+    if (resultado === 'success') mostrar(t('Saque feito! O GRAO já está na sua carteira.', 'Withdrawal done! The GRAO is in your wallet.'));
+    else if (resultado) { await verSaque().catch(() => {}); mostrar(t('A rede recusou o saque (normalmente porque saiu um registro novo bem nessa hora). Nada foi descontado além da taxa; a prova já foi atualizada, é só clicar em Sacar de novo.', 'The network rejected the withdrawal (usually because a new registration came out at that exact moment). Nothing was charged except the fee; the proof is already updated, just click Withdraw again.')); }
+    else mostrar(t('O saque foi enviado, mas a confirmação está demorando. Confira daqui a pouco clicando em Consultar.', 'The withdrawal was sent, but the confirmation is taking a while. Check again in a moment by clicking Look up.'));
+  } catch (e) {
+    st.textContent = e.code === 4001
+      ? t('Saque cancelado na carteira.', 'Withdrawal cancelled in the wallet.')
+      : t('Saque não realizado: ', 'Withdrawal failed: ') + (e.shortMessage || e.message) + (e.code === 4100 ? t(' Abra a MetaMask, verifique se este site está conectado à sua conta e tente de novo.', ' Open MetaMask, check that this site is connected to your account and try again.') : '');
+  } finally { b.disabled = false; }
+};
+
+$('c-adicionar').onclick = async () => {
+  const e = await estado();
+  await window.ethereum.request({ method: 'wallet_watchAsset', params: { type: 'ERC20', options: { address: e.contrato, symbol: 'GRAO', decimals: 18 } } }).catch(() => {});
+};
+
+const salva = contaSalva();
+if (salva) { $('c-endereco').value = salva; consultar().catch(() => {}); }

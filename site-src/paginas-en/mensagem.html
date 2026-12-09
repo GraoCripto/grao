@@ -1,0 +1,50 @@
+titulo: Message in a block — GRAO
+descricao: Burn GRAO and write a short sentence into a Grão block, forever on the Base blockchain.
+scripts: pagina-mensagem
+---
+<h1>Message in a block</h1>
+<p class="lead">Burn GRAO and write a sentence into a block. It shows on the explorer and on the Live page, and the text stays forever on the Base blockchain, inside the transaction itself.</p>
+
+<div class="grade t-resumo" style="margin-top:20px">
+  <div class="cartao"><div class="rotulo">Price</div><div class="numero" id="g-preco">—</div><div class="rotulo">GRAO, 100% burned</div></div>
+  <div class="cartao"><div class="rotulo">Your message goes into block</div><div class="numero" id="g-proximo">—</div><div class="rotulo" id="g-fila">&nbsp;</div></div>
+  <div class="cartao"><div class="rotulo">Messages written</div><div class="numero" id="g-total">—</div><div class="rotulo">one per block</div></div>
+</div>
+
+<section class="cartao" style="margin-top:14px" aria-labelledby="g-escrever">
+  <h2 id="g-escrever" class="t-cartao-titulo">Write</h2>
+  <label for="g-texto">Your message (up to <span id="g-max">120</span> characters)</label>
+  <textarea id="g-texto" rows="3" maxlength="200" spellcheck="true" placeholder="E.g.: Grain by grain, the hen fills her crop."></textarea>
+  <div class="g-contador"><span id="g-conta">0</span>/<span id="g-max2">120</span></div>
+  <p class="erro-texto oculto" id="g-erro-texto"></p>
+
+  <div class="g-previa" aria-live="polite">
+    <div class="rotulo">How it will look</div>
+    <blockquote class="g-citacao" id="g-previa-texto">…</blockquote>
+    <div class="rotulo" id="g-previa-bloco"></div>
+    <p class="g-aviso-revisao oculto" id="g-aviso-revisao">Your message has a link, a long number (phone, ID) or an address. It is written and the GRAO is burned right away, but it <strong>only shows on the website after approval</strong> by the moderator.</p>
+  </div>
+
+  <div class="botoes">
+    <button class="botao secundario" id="g-conectar">Connect wallet</button>
+    <button class="botao oculto" id="g-gravar">🔥 Burn and write</button>
+  </div>
+  <p class="suave" id="g-saldo"></p>
+  <p id="g-status" class="g-status" aria-live="polite"></p>
+  <p class="dica">You need a wallet with GRAO already withdrawn (MetaMask or similar, Base network) and a few cents of ETH for the fee. No GRAO yet? <a href="/en/minerar">Mine</a> and withdraw on <a href="/en/carteira">My wallet</a>.</p>
+</section>
+
+<details class="cartao" style="margin-top:14px">
+  <summary>Rules and how it works</summary>
+  <ul class="suave">
+    <li>The payment uses the contract's <span class="mono">pagar</span> (pay) function with <strong>100% burn</strong>: the GRAO is gone forever and goes to nobody (not even the creator).</li>
+    <li>The text is appended to the end of the transaction data, and the order code is <span class="mono">keccak256("GRAO-MSG:" + text)</span>. Anyone can check on chain that this text was paid for.</li>
+    <li>One message per block. If there is a queue, yours goes into the next free block.</li>
+    <li>Not allowed: scams, hate, threats, someone else's personal data, sexual content. Such a message is <strong>hidden on the website</strong> by the moderator and the burned GRAO does not come back (nobody can erase it from the blockchain).</li>
+    <li>A message with a link, e-mail, wallet address or long number (phone, ID) <strong>waits for approval</strong> before showing on the website. That is the most common way to scam or expose people. Links are shown as plain text, not clickable.</li>
+    <li>A payment below the price, with another split or without the text does not become a message (and the burned GRAO does not come back either). So always use this button.</li>
+  </ul>
+</details>
+
+<h2>Messages written</h2>
+<div id="g-lista" class="g-lista"><p class="suave">Loading…</p></div>
