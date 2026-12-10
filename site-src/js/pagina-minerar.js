@@ -11,13 +11,25 @@ const MODOS = {
   medio: () => ({ n: Math.max(1, Math.floor(nucleos / 2)), duty: 0.8, desc: t(`${Math.max(1, Math.floor(nucleos / 2))} de ${nucleos} núcleos. O ventilador pode ligar.`, `${Math.max(1, Math.floor(nucleos / 2))} of ${nucleos} cores. The fan may turn on.`) }),
   maximo: () => ({ n: Math.max(1, nucleos - 1), duty: 1, desc: t(`${Math.max(1, nucleos - 1)} de ${nucleos} núcleos, força total. Esquenta e gasta mais energia.`, `${Math.max(1, nucleos - 1)} of ${nucleos} cores, full power. Runs hot and uses more energy.`) }),
 };
+// placa de vídeo (WebGPU): um trabalhador só, a intensidade vira o tempo de descanso
+const MODOS_GPU = {
+  leve: () => ({ n: 1, duty: 0.25, desc: t('Placa de vídeo com folga: ela trabalha 1 parte e descansa 3.', 'Graphics card with room to spare: it works 1 part and rests 3.') }),
+  medio: () => ({ n: 1, duty: 0.6, desc: t('Placa de vídeo em ritmo médio. O ventilador pode ligar.', 'Graphics card at a medium pace. The fan may turn on.') }),
+  maximo: () => ({ n: 1, duty: 1, desc: t('Placa de vídeo em força total. Esquenta e gasta mais energia.', 'Graphics card at full power. Runs hot and uses more energy.') }),
+};
+let gpuDisponivel = false;
+let usarGpu = false;
+const modoAtual = () => (usarGpu ? MODOS_GPU : MODOS)[modo]();
+const lerPref = () => { try { return localStorage.getItem('grao-gpu'); } catch { return null; } };
+const salvarPref = (v) => { try { localStorage.setItem('grao-gpu', v ? '1' : '0'); } catch {} };
+
 let modo = 'leve';
 let conta = null;
 let cliente = null;
 
 function mostrarModo() {
   for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
-  $('m-modo-desc').textContent = MODOS[modo]().desc;
+  $('m-modo-desc').textContent = modoAtual().desc;
 }
 
 function definirConta(c, local) {
@@ -61,7 +73,7 @@ for (const b of document.querySelectorAll('[data-modo]')) {
   b.onclick = () => {
     modo = b.dataset.modo;
     mostrarModo();
-    if (cliente) { const m = MODOS[modo](); cliente.intensidade(m.n, m.duty); }
+    if (cliente) { const m = modoAtual(); cliente.intensidade(m.n, m.duty); }
   };
 }
 
@@ -80,15 +92,16 @@ function mostrar(e) {
 
 let ultimoMinuto = null;
 async function iniciar() {
-  const m = MODOS[modo]();
+  const m = modoAtual();
+  const comGpu = usarGpu;
   cliente = criarCliente({
     api: window.GRAO_API || location.origin,
     conta,
     trabalhadores: m.n,
     duty: m.duty,
     criarTrabalhador(aoMensagem) {
-      const w = new Worker('/js/trabalhador.js');
-      w.onmessage = (ev) => aoMensagem(ev.data);
+      const w = new Worker(comGpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
+      w.onmessage = (ev) => (ev.data.tipo === 'gpu-falhou' ? gpuFalhou(ev.data.erro) : aoMensagem(ev.data));
       return { enviar: (msg) => w.postMessage(msg), encerrar: () => w.terminate() };
     },
     aoAtualizar(e) {
@@ -108,6 +121,48 @@ async function parar() {
   atualizarSaldo();
 }
 $('m-iniciar').onclick = () => (cliente ? parar() : iniciar());
+
+// a placa não abriu ou calculou errado: volta para o processador sem parar a mineração
+async function gpuFalhou(erro) {
+  if (!usarGpu) return;
+  usarGpu = false; gpuDisponivel = false;
+  $('m-gpu').checked = false;
+  $('m-gpu-caixa').classList.add('oculto');
+  const aviso = $('m-gpu-aviso');
+  aviso.textContent = t('A placa de vídeo não funcionou neste navegador, então a mineração continua no processador.', 'The graphics card did not work in this browser, so mining continues on the processor.') + (erro ? ` (${erro})` : '');
+  aviso.classList.remove('oculto');
+  mostrarModo();
+  if (cliente) { await parar(); iniciar(); }
+}
+async function trocarGpu(v) {
+  usarGpu = v && gpuDisponivel;
+  salvarPref(usarGpu);
+  mostrarModo();
+  if (cliente) { await parar(); iniciar(); }
+}
+$('m-gpu').onchange = () => trocarGpu($('m-gpu').checked);
+
+// a opção só aparece se o navegador tiver WebGPU e uma placa; no computador já vem ligada
+(async () => {
+  try {
+    const semPlaca = () => {
+      if (ehCelular) return;
+      const aviso = $('m-gpu-aviso');
+      aviso.textContent = t('Este navegador não liberou a placa de vídeo, então a mineração usa só o processador. No Chrome, veja se "Usar aceleração de gráficos quando disponível" está ligado (Configurações → Sistema) e se o driver da placa está atualizado.', 'This browser did not allow the graphics card, so mining uses only the processor. In Chrome, check that "Use graphics acceleration when available" is on (Settings → System) and that the graphics driver is up to date.');
+      aviso.classList.remove('oculto');
+    };
+    if (!navigator.gpu) return semPlaca();
+    const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!ad || (ad.info && ad.info.isFallbackAdapter) || ad.isFallbackAdapter) return semPlaca();
+    gpuDisponivel = true;
+    const pref = lerPref();
+    usarGpu = pref === null ? !ehCelular : pref === '1';
+    $('m-gpu').checked = usarGpu;
+    $('m-gpu-caixa').classList.remove('oculto');
+    mostrarModo();
+    if (cliente && usarGpu) { await parar(); iniciar(); } // começou a minerar antes da placa ser achada
+  } catch {}
+})();
 
 document.addEventListener('visibilitychange', () => { if (cliente) cliente.pausar(document.hidden); });
 

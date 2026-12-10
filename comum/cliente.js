@@ -5,7 +5,11 @@
 //   m.iniciar(); m.intensidade(n, duty); m.pausar(true|false); m.parar();
 
 const ENVIO_MS = 15_000;
-const ALVO_SHARE_S = 4; // dificuldade ajustada para ~1 share a cada 4 s por máquina
+const ALVO_SHARE_S = 4;
+// o servidor só aceita 5000 shares por endereço por minuto (MAX_SHARES_MINUTO): o resto nem é
+// enviado. Acontece nos primeiros minutos de uma máquina muito rápida (placa de vídeo), até o
+// servidor subir a dificuldade pelo histórico.
+const MAX_SHARES_MINUTO = 5000; // dificuldade ajustada para ~1 share a cada 4 s por máquina
 
 export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarTrabalhador, aoAtualizar = () => {}, aoLog = () => {} }) {
   conta = conta.toLowerCase();
@@ -29,6 +33,7 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
   let ws = [];
   let desafioAtual = null;
   const pendentes = new Map(); // minuto -> [nonces]
+  const guardadas = new Map(); // minuto -> quantas shares já entraram em pendentes
   const tDoMinuto = new Map(); // minuto -> dificuldade usada nele
   let timerMinuto = null, timerEnvio = null, timerTaxa = null;
   let feitosJanela = 0, inicioJanela = Date.now();
@@ -39,9 +44,14 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
     if (msg.tipo !== 'lote') return;
     feitosJanela += msg.feitos;
     if (msg.achados.length && tDoMinuto.has(msg.minuto)) {
+      const ja = guardadas.get(msg.minuto) || 0;
+      const cabe = Math.max(0, MAX_SHARES_MINUTO - ja);
+      if (!cabe) return;
+      const novos = msg.achados.length > cabe ? msg.achados.slice(0, cabe) : msg.achados;
+      guardadas.set(msg.minuto, ja + novos.length);
       let l = pendentes.get(msg.minuto);
       if (!l) pendentes.set(msg.minuto, (l = []));
-      l.push(...msg.achados);
+      l.push(...novos);
     }
   }
 
@@ -136,6 +146,7 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
       est.sharesMinuto = 0;
       tDoMinuto.set(e.minuto, est.t);
       for (const m of tDoMinuto.keys()) if (m < e.minuto - 2) tDoMinuto.delete(m);
+      for (const m of guardadas.keys()) if (m < e.minuto - 2) guardadas.delete(m);
       desafioAtual = { tipo: 'desafio', minuto: e.minuto, desafio: e.desafio, conta, t: est.t };
       for (const w of ws) w.enviar(desafioAtual);
       if (anterior !== null) enviarPendentes(anterior); // ainda dentro do tempo de graça

@@ -51,32 +51,7 @@ export function zerosIniciais(h0, h1) {
  * @param {Uint8Array} conta 20 bytes (endereço)
  */
 export function criarHasher(desafio, conta) {
-  const msg = new Uint8Array(52);
-  msg.set(desafio, 0);
-  msg.set(conta, 32);
-  const base = new Int32Array(64);
-  for (let i = 0; i < 13; i++) {
-    base[i] = (msg[i * 4] << 24) | (msg[i * 4 + 1] << 16) | (msg[i * 4 + 2] << 8) | msg[i * 4 + 3];
-  }
-  base[15] = 0x80000000 | 0; // padding logo depois dos 60 bytes
-
-  // estado depois dos 13 primeiros passos do bloco 1 (não dependem do nonce)
-  let a = IV[0], b = IV[1], c = IV[2], d = IV[3], e = IV[4], f = IV[5], g = IV[6], h = IV[7];
-  for (let i = 0; i < 13; i++) {
-    const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-    const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + base[i]) | 0;
-    const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-    const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-  }
-  const meio = [a, b, c, d, e, f, g, h];
-
-  // bloco 2: só padding e o tamanho (480 bits); a agenda inteira é fixa
-  const W2 = new Int32Array(64);
-  W2[15] = 480;
-  expandir(W2);
-  const KW2 = new Int32Array(64);
-  for (let i = 0; i < 64; i++) KW2[i] = (K[i] + W2[i]) | 0;
+  const { base, meio, KW2 } = prepararDesafio(desafio, conta);
 
   const W = new Int32Array(64);
 
@@ -125,3 +100,39 @@ export function criarHasher(desafio, conta) {
 
   return { hash, buscar };
 }
+
+/**
+ * Parte do cálculo que não depende do nonce (usada também pela placa de vídeo):
+ * words 0..12 e 15 do bloco 1, estado depois dos 13 primeiros passos e K+W do bloco 2 (só padding).
+ */
+export function prepararDesafio(desafio, conta) {
+  const msg = new Uint8Array(52);
+  msg.set(desafio, 0);
+  msg.set(conta, 32);
+  const base = new Int32Array(64);
+  for (let i = 0; i < 13; i++) {
+    base[i] = (msg[i * 4] << 24) | (msg[i * 4 + 1] << 16) | (msg[i * 4 + 2] << 8) | msg[i * 4 + 3];
+  }
+  base[15] = 0x80000000 | 0; // padding logo depois dos 60 bytes
+
+  // estado depois dos 13 primeiros passos do bloco 1 (não dependem do nonce)
+  let a = IV[0], b = IV[1], c = IV[2], d = IV[3], e = IV[4], f = IV[5], g = IV[6], h = IV[7];
+  for (let i = 0; i < 13; i++) {
+    const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+    const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + base[i]) | 0;
+    const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+    const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+  }
+  const meio = [a, b, c, d, e, f, g, h];
+
+  // bloco 2: só padding e o tamanho (480 bits); a agenda inteira é fixa
+  const W2 = new Int32Array(64);
+  W2[15] = 480;
+  expandir(W2);
+  const KW2 = new Int32Array(64);
+  for (let i = 0; i < 64; i++) KW2[i] = (K[i] + W2[i]) | 0;
+  return { base, meio, KW2 };
+}
+
+export { K as K_SHA256, IV as IV_SHA256 };

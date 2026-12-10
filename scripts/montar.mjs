@@ -93,6 +93,7 @@ const comum = { bundle: true, minify: true, target: ['es2020'], legalComments: '
 const paginas = fs.readdirSync(path.join(src, 'js')).filter((f) => f.startsWith('pagina-') || f === 'base.js' || f === 'selo-quadro.js');
 await build({ ...comum, entryPoints: paginas.map((f) => path.join(src, 'js', f)), outdir: path.join(saida, 'js'), format: 'esm' });
 await build({ ...comum, entryPoints: [path.join(src, 'js', 'trabalhador.js')], outfile: path.join(saida, 'js', 'trabalhador.js'), format: 'iife' });
+await build({ ...comum, entryPoints: [path.join(src, 'js', 'trabalhador-gpu.js')], outfile: path.join(saida, 'js', 'trabalhador-gpu.js'), format: 'iife' });
 await build({ ...comum, entryPoints: [path.join(src, 'js', 'selo.js')], outfile: path.join(saida, 'selo.js'), format: 'iife' });
 
 // ferramenta de conferência para o computador: um arquivo só, roda com `node grao-conferir.mjs`

@@ -251,6 +251,11 @@ input[type="text"]:focus { outline: 2px solid var(--ouro); outline-offset: 1px; 
 .opcoes-modo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .opcoes-modo button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 8px; border-radius: 12px; border: 1.5px solid var(--borda); background: var(--fundo); color: var(--texto); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
 .opcoes-modo button:hover { border-color: var(--ouro); }
+.opcao-gpu { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--borda); background: var(--fundo); cursor: pointer; }
+.opcao-gpu:has(input:checked) { border-color: var(--ouro); }
+.opcao-gpu input { width: 20px; height: 20px; accent-color: var(--ouro); flex: none; margin: 0; }
+.opcao-gpu-texto { display: flex; flex-direction: column; gap: 2px; }
+.opcao-gpu-texto small { color: var(--suave); }
 .opcoes-modo button[aria-pressed="true"] { border-color: var(--ouro); background: var(--ouro-claro); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ouro) 18%, transparent); }
 .opcoes-modo strong { font-size: 1rem; }
 .opcoes-modo small { color: var(--suave); font-size: .78rem; }
