@@ -48,6 +48,9 @@ function fmtTaxa(h) {
   return Math.round(h / 1000) + ' kH/s';
 }
 
+// número que veio do servidor: só aparece se for inteiro (texto cru pode levar códigos de controle ao terminal)
+const inteiroOu = (x) => (Number.isInteger(x) ? x : '?');
+
 /** Sem endereço na linha de comando (dois cliques no Windows): pergunta, e lembra em endereco.txt. */
 async function perguntar(pasta) {
   const fs = await import('node:fs');
@@ -115,7 +118,13 @@ async function principal() {
       return { enviar: (m) => w.postMessage(m), encerrar: () => w.terminate() };
     },
     aoAtualizar(e) {
-      if (e.erro) { console.log(t(`aviso: ${e.erro}`, `warning: ${ERROS_EN[e.erro] || e.erro}`)); return; }
+      if (e.erro) {
+        // redirecionamento (o código é um número posto pelo cliente, não texto do servidor)
+        const r = /^o servidor mandou um redirecionamento \(HTTP (\w+)\)/.exec(e.erro);
+        if (r) console.log(t(`aviso: ${e.erro}; se o servidor mudou de endereço, use o endereço novo em SERVIDOR=`, `warning: the server sent a redirect (HTTP ${r[1]}), which is not followed; if the server moved, set SERVIDOR= to its new address`));
+        else console.log(t(`aviso: ${e.erro}`, `warning: ${ERROS_EN[e.erro] || e.erro}`));
+        return;
+      }
       if (e.minuto !== ultimoMinuto && ultimoMinuto !== null) setTimeout(mostrarSaldo, 15000); // espera o bloco fechar
       ultimoMinuto = e.minuto;
     },
@@ -124,11 +133,11 @@ async function principal() {
 
   async function mostrarSaldo() {
     try {
-      const r = await fetch(`${api}/api/conta/${conta.toLowerCase()}`);
+      const r = await fetch(`${api}/api/conta/${conta.toLowerCase()}`, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
       const c = await r.json();
       const e = cliente.estado();
       const ult = c.ultimos?.[0];
-      const ganhoUlt = ult ? t(` | último bloco ${ult.bloco}: +${fmtGrao(ult.ganho, 4)} (${ult.mineradores} minerando)`, ` | last block ${ult.bloco}: +${fmtGrao(ult.ganho, 4)} (${ult.mineradores} mining)`) : '';
+      const ganhoUlt = ult ? t(` | último bloco ${inteiroOu(ult.bloco)}: +${fmtGrao(ult.ganho, 4)} (${inteiroOu(ult.mineradores)} minerando)`, ` | last block ${inteiroOu(ult.bloco)}: +${fmtGrao(ult.ganho, 4)} (${inteiroOu(ult.mineradores)} mining)`) : '';
       const hora = new Date().toLocaleTimeString(PT ? 'pt-BR' : 'en-GB');
       console.log(t(`${hora} | ${fmtTaxa(e.hashrate)} | shares aceitas ${e.aceitos}${e.recusados ? ` (recusadas ${e.recusados})` : ''} | minerado ${fmtGrao(c.minerado, 4)} GRAO${ganhoUlt}`,
         `${hora} | ${fmtTaxa(e.hashrate)} | shares accepted ${e.aceitos}${e.recusados ? ` (rejected ${e.recusados})` : ''} | mined ${fmtGrao(c.minerado, 4)} GRAO${ganhoUlt}`));

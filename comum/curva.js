@@ -32,7 +32,11 @@ export function formatarGrao(wei, casas = 4) {
   const a = neg ? -v : v;
   const inteiro = a / WEI;
   const frac = a % WEI;
-  let s = inteiro.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  // separador de milhar sem regex: a regex anterior levava tempo quadrático num número muito longo
+  // (um valor de 200 mil dígitos travava o minerador por meio minuto ou mais, Ctrl+C incluído)
+  const d = inteiro.toString();
+  let s = d.slice(0, d.length % 3 || 3);
+  for (let i = s.length; i < d.length; i += 3) s += '.' + d.slice(i, i + 3);
   if (casas > 0) {
     const f = frac.toString().padStart(18, '0').slice(0, casas).replace(/0+$/, '');
     if (f) s += ',' + f;
