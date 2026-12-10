@@ -34,6 +34,8 @@ export const mensagemVinculo = (conta, destino, ordem) =>
   `Grão: enviar o GRAO minerado por ${conta} para ${destino}` + (ordem ? ` (vínculo nº ${ordem})` : '');
 const raizDe = (saldos) => (saldos.length ? StandardMerkleTree.of(saldos.map(([c, v]) => [c, v]), ['address', 'uint256']).root : null);
 const big = (v) => BigInt(v);
+// até 0,000005 GRAO por bloco: alguns passos do último dígito de Math.pow (cada passo dá 0,00000128 GRAO)
+const TOLERANCIA_CURVA = 5_000_000_000_000n;
 
 /**
  * @param {{api:string, rpc:string, desdeBloco?:string|bigint, aoProgresso?:(texto:string)=>void, buscar?:typeof fetch}} op
@@ -128,6 +130,7 @@ export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, b
   }
   const hashes = [HASH_ZERO];
   let minutoAnterior = -1, blocosOk = 0, blocosComTrabalho = 0, primeiroComTrabalho = null;
+  let somaRecompensas = 0n, somaEstourou = false; const arredondados = [];
   const historico = new Map(); // conta -> [[minuto, peso]] em ordem de bloco: para refazer o `t` dado pelo servidor
   const dificMin = Number(estado.dificMin);
   for (let i = 0; i < blocos.length; i++) {
@@ -135,7 +138,16 @@ export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, b
     if (numero !== i + 1) { problemas.push(`faltou o bloco ${i + 1}`); break; }
     if (minuto <= minutoAnterior) problemas.push(`bloco ${numero}: minuto ${minuto} não é depois do anterior (${minutoAnterior})`);
     minutoAnterior = minuto;
-    if (big(recompensa) !== recompensaDoBloco(numero)) problemas.push(`bloco ${numero}: recompensa ${recompensa} diferente da curva ${recompensaDoBloco(numero)}`);
+    {
+      // A curva usa Math.pow, e motores JavaScript diferentes (o Node 20 do servidor, o Chrome novo) podem
+      // errar o último dígito dele: um bloco sai 0,00000128 GRAO para menos e o seguinte o mesmo para mais.
+      // Aceita essa diferença mínima por bloco, mas a SOMA até aqui nunca pode passar da curva.
+      const r = big(recompensa), curva = recompensaDoBloco(numero), dif = r > curva ? r - curva : curva - r;
+      somaRecompensas += r;
+      if (dif > TOLERANCIA_CURVA) problemas.push(`bloco ${numero}: recompensa ${recompensa} diferente da curva ${curva}`);
+      else if (dif > 0n) arredondados.push(numero);
+      if (!somaEstourou && somaRecompensas > emissaoAte(numero) + TOLERANCIA_CURVA && (somaEstourou = true)) problemas.push(`bloco ${numero}: a soma das recompensas (${somaRecompensas}) passa da curva (${emissaoAte(numero)})`);
+    }
     const pesoTotal = trabalho.reduce((s, [, p]) => s + p, 0);
     const linhas = trabalho.map(([conta, peso]) => ({ conta, peso, ganho: (big(recompensa) * big(peso)) / big(pesoTotal) }));
     // fase 4: o trabalho de cada minerador, share por share (compromisso dentro do hash do bloco)
@@ -150,6 +162,7 @@ export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, b
     blocos[i] = { numero, linhas };
     blocosOk++;
   }
+  if (arredondados.length) avisos.push(`${arredondados.length} blocos (${arredondados.slice(0, 8).join(', ')}${arredondados.length > 8 ? '…' : ''}) têm recompensa diferente da curva calculada aqui em até 0,000005 GRAO: é arredondamento de Math.pow, que muda um pouco entre motores JavaScript (o servidor usa Node 20). A soma das recompensas foi conferida e não passa da curva`);
   aoProgresso(`${blocosOk} blocos conferidos (hash, curva e divisão)${blocosComTrabalho ? `; trabalho conferido share por share em ${blocosComTrabalho}` : ''}`);
 
   function conferirTrabalhoDoBloco({ numero, minuto, desafio, trabalho, compromisso, shares }) {
