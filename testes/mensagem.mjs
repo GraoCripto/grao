@@ -6,7 +6,7 @@ import { createPublicClient, createWalletClient, http, parseAbi, keccak256, toHe
 import { privateKeyToAccount } from '../servidor/node_modules/viem/_esm/accounts/index.js';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
 import { criarHasher, hexParaBytes } from '../comum/hasher.js';
-import { limparTexto, dadosDaMensagem, refDaMensagem, textoDaTransacao, ABI_PAGAR } from '../comum/mensagem.js';
+import { limparTexto, dadosDaMensagem, refDaMensagem, textoDaTransacao, ABI_PAGAR, comAgenda, separarAgenda, precisaRevisao } from '../comum/mensagem.js';
 
 const RPC = process.env.RPC_URL, CONTRATO = process.env.CONTRATO, API = process.env.API;
 const chain = { id: 31337, name: 'anvil', nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
@@ -54,17 +54,33 @@ caso('embrulhada com ref de outro texto: recusa', !!textoDaTransacao(real.input,
   caso('embrulho sem o texto: sem-texto', textoDaTransacao('0x' + 'ab'.repeat(10) + dentro.slice(0, 164 * 2) + '00'.repeat(30), refDaMensagem(T)).erro === 'sem-texto');
 }
 
+// ---------- 1b. bloco escolhido ("@<bloco>:" no começo do texto gravado) ----------
+{
+  const T = 'a'.repeat(120);
+  const d = dadosDaMensagem(comAgenda(T, 7000), G(10_000));
+  const lido = textoDaTransacao(d, refDaMensagem(comAgenda(T, 7000)));
+  caso('agendada: o texto volta com o bloco na frente', lido.texto === '@7000:' + T, lido);
+  caso('agendada: separa bloco e texto', separarAgenda(lido.texto).bloco === 7000 && separarAgenda(lido.texto).texto === T);
+  caso('agendada: o "@7000:" não conta nos 120 caracteres', !lido.erro);
+  const trocado = d.replace(toHex(toBytes('@7000:')).slice(2), toHex(toBytes('@7001:')).slice(2));
+  caso('trocar o bloco nos dados depois de pago: recusa (ref)', textoDaTransacao(trocado, refDaMensagem(comAgenda(T, 7000))).erro === 'ref');
+  caso('sem bloco escolhido: igual a antes', textoDaTransacao(dadosDaMensagem('oi', G(1)), refDaMensagem('oi')).texto === 'oi' && separarAgenda('oi').bloco === null);
+  caso('texto agendado longo demais (121) é recusado', !!textoDaTransacao(dadosDaMensagem(comAgenda('a'.repeat(121), 5), G(1)), refDaMensagem(comAgenda('a'.repeat(121), 5))).erro);
+  caso('"@0:" e "@01:" não são bloco escolhido', separarAgenda('@0:x').bloco === null && separarAgenda('@01:x').bloco === null);
+  caso('número do bloco não faz a mensagem ir para revisão', precisaRevisao(separarAgenda('@123456789:oi').texto) === null);
+}
+
 // ---------- 2. GRAO de teste para A e B: registro com espera de 10 s e saque ----------
-const contas = [[A.address, G(100_000).toString()], [B.address, G(5_000).toString()]];
+const contas = [[A.address, G(130_000).toString()], [B.address, G(5_000).toString()]];
 const arvore = StandardMerkleTree.of(contas, ['address', 'uint256']);
-let h = await cart(PUB).writeContract({ address: CONTRATO, abi, functionName: 'publicar', args: [30n, G(105_000), arvore.root, '0x' + '11'.repeat(32), '0x'] });
+let h = await cart(PUB).writeContract({ address: CONTRATO, abi, functionName: 'publicar', args: [30n, G(135_000), arvore.root, '0x' + '11'.repeat(32), '0x'] });
 await esperar(h);
 await dormir(13_000);
 for (const [i, [conta, total]] of contas.entries()) {
   const quem = i === 0 ? A : B;
   await esperar(await cart(quem).writeContract({ address: CONTRATO, abi, functionName: 'sacar', args: [conta, BigInt(total), arvore.getProof(i)] }));
 }
-caso('A e B sacaram GRAO de teste', (await ler('balanceOf', [A.address])) === G(100_000) && (await ler('balanceOf', [B.address])) === G(5_000));
+caso('A e B sacaram GRAO de teste', (await ler('balanceOf', [A.address])) === G(130_000) && (await ler('balanceOf', [B.address])) === G(5_000));
 
 // ---------- 3. pagamentos de mensagem ----------
 const resumo0 = await api('/api/mensagens');
@@ -79,7 +95,7 @@ const supply0 = await ler('totalSupply');
 const T1 = 'Olá, mundo! 🌾 De grão em grão, a galinha enche o papo.';
 const m1 = await mandar(A, dadosDaMensagem(T1, PRECO));
 caso('pagamento com texto colado nos dados é aceito pelo contrato', m1.r.status === 'success');
-caso('os 10.000 GRAO foram queimados (A e o total caíram)', (await ler('balanceOf', [A.address])) === G(90_000) && supply0 - (await ler('totalSupply')) === PRECO);
+caso('os 10.000 GRAO foram queimados (A e o total caíram)', (await ler('balanceOf', [A.address])) === G(120_000) && supply0 - (await ler('totalSupply')) === PRECO);
 const tx1 = await leitor.getTransaction({ hash: m1.hash });
 caso('o texto está dentro da transação, na blockchain', textoDaTransacao(tx1.input, refDaMensagem(T1)).texto === T1);
 
@@ -118,6 +134,25 @@ caso('texto que não bate com o código do pedido é recusado', porTx(r.recusada
 caso('pagamento comum de loja não vira mensagem nem recusa', !porTx(r.recusadas, loja.transactionHash) && !porTx(r.mensagens, loja.transactionHash));
 caso('o pagador vê o resultado das próprias transações', r.doPagador.some((x) => x.tx === e1.hash.toLowerCase() && x.erro === 'sem-texto'));
 caso('próximo bloco livre já conta a fila', r.proximoBloco === a2.bloco + 1 && r.naFila === 2);
+
+// ---------- 4b. bloco escolhido ----------
+const u = r.ultimoBloco;
+const AG = 'Reservada para um bloco certo';
+const g1 = await mandar(A, dadosDaMensagem(comAgenda(AG, u + 8), PRECO));
+const g2 = await mandar(A, dadosDaMensagem(comAgenda('Pedi o mesmo bloco, cheguei depois', u + 8), PRECO));
+const g3 = await mandar(A, dadosDaMensagem(comAgenda('Longe demais', u + 600_000), PRECO));
+for (let i = 0; i < 40; i++) {
+  r = await api('/api/mensagens?pagador=' + A.address);
+  if (r.mensagens.length >= 5) break;
+  await dormir(2000);
+}
+const b1 = porTx(r.mensagens, g1.hash), b2 = porTx(r.mensagens, g2.hash), b3 = porTx(r.mensagens, g3.hash);
+caso('agendada: fica no bloco escolhido, sem o "@" no texto', b1?.bloco === u + 8 && b1.texto === AG && b1.pedido === u + 8, b1);
+caso('mesmo bloco pedido depois: vai para o próximo livre depois dele', b2?.bloco === u + 9 && b2.pedido === u + 8, b2);
+caso('bloco longe demais (mais de um ano): vai para o próximo livre', b3?.bloco === a2.bloco + 1, { b3, a2 });
+caso('as reservadas aparecem "na fila" até o bloco sair', b1.esperando && b2.esperando);
+caso('o próximo livre pula as reservadas e a fila não conta as de longe', r.proximoBloco === a2.bloco + 2 && r.naFila === 3, { prox: r.proximoBloco, naFila: r.naFila });
+caso('a lista de blocos ocupados à frente vai para a página', [u + 8, u + 9].every((b) => r.ocupados.includes(b)) && r.agendaMaxBlocos === 525600, r.ocupados);
 
 // ---------- 5. minerar um bloco e ver a mensagem nele ----------
 const MINERADOR = '0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc';

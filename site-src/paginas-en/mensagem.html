@@ -17,6 +17,9 @@ scripts: pagina-mensagem
   <textarea id="g-texto" rows="3" maxlength="200" spellcheck="true" placeholder="E.g.: Grain by grain, the hen fills her crop."></textarea>
   <div class="g-contador"><span id="g-conta">0</span>/<span id="g-max2">120</span></div>
   <p class="erro-texto oculto" id="g-erro-texto"></p>
+  <label for="g-bloco" style="margin-top:12px">Write in block no. <span class="suave">(optional; empty = next free block)</span></label>
+  <input type="number" id="g-bloco" min="1" step="1" inputmode="numeric" placeholder="E.g.: 10000" class="g-bloco">
+  <p class="suave g-bloco-aviso" id="g-bloco-aviso"></p>
 
   <div class="g-previa" aria-live="polite">
     <div class="rotulo">How it will look</div>
@@ -40,6 +43,7 @@ scripts: pagina-mensagem
     <li>The payment uses the contract's <span class="mono">pagar</span> (pay) function with <strong>100% burn</strong>: the GRAO is gone forever and goes to nobody (not even the creator).</li>
     <li>The text is appended to the end of the transaction data, and the order code is <span class="mono">keccak256("GRAO-MSG:" + text)</span>. Anyone can check on chain that this text was paid for.</li>
     <li>One message per block. If there is a queue, yours goes into the next free block.</li>
+    <li><strong>Chosen block:</strong> type the block number and the message is reserved for it (up to one year ahead). The number goes in the transaction itself, at the start of the text (<span class="mono">@10000:</span>), and is part of the payment code, so nobody can change it later. If someone else reserves the same block first, yours goes to the next free block after it; if the block has already passed when the payment is read, it goes to the next free block.</li>
     <li>Not allowed: scams, hate, threats, someone else's personal data, sexual content. Such a message is <strong>hidden on the website</strong> by the moderator and the burned GRAO does not come back (nobody can erase it from the blockchain).</li>
     <li>A message with a link, e-mail, wallet address or long number (phone, ID) <strong>waits for approval</strong> before showing on the website. That is the most common way to scam or expose people. Links are shown as plain text, not clickable.</li>
     <li>A payment below the price, with another split or without the text does not become a message (and the burned GRAO does not come back either). So always use this button.</li>

@@ -93,13 +93,13 @@ caso('celular sem rolagem lateral', (await p.evaluate(() => document.documentEle
 await p.screenshot({ path: '/s/apelido-en-cel.png', fullPage: true });
 await p.close();
 
-// 4. página de saques (os dois saques de teste do começo: A 100.000 e B 5.000)
+// 4. página de saques (os dois saques de teste do começo: A 130.000 e B 5.000)
 const rs = await fetch(SITE + '/api/saques').then((x) => x.json());
-caso('API de saques: 2 saques, 2 carteiras, 105.000 GRAO', rs.saques === 2 && rs.contas === 2 && rs.sacado === (105_000n * 10n ** 18n).toString(), JSON.stringify(rs).slice(0, 300));
+caso('API de saques: 2 saques, 2 carteiras, 135.000 GRAO', rs.saques === 2 && rs.contas === 2 && rs.sacado === (135_000n * 10n ** 18n).toString(), JSON.stringify(rs).slice(0, 300));
 caso('cada saque tem hora, valor e o total da carteira', rs.lista.every((s) => s.quando > 0 && BigInt(s.valor) > 0n && s.total === s.valor));
 p = await abrir('/saques');
 await p.waitForFunction(() => document.querySelectorAll('#s-lista tr').length === 2 && document.getElementById('s-total').textContent !== '—');
-caso('página de saques mostra o total e as 2 linhas', (await p.textContent('#s-total')) === '105.000', await p.textContent('#s-total'));
+caso('página de saques mostra o total e as 2 linhas', (await p.textContent('#s-total')) === '135.000', await p.textContent('#s-total'));
 caso('na página de saques, A aparece pelo apelido', (await p.locator('#s-lista .g-nome-texto', { hasText: NOME }).count()) === 1);
 await p.screenshot({ path: '/s/saques.png', fullPage: true });
 await p.close();
@@ -108,7 +108,7 @@ caso('cartão Sacado da Transparência tem o link para os saques', (await p.getA
 await p.close();
 p = await abrir('/en/saques', { width: 390, height: 844 }, 'dark');
 await p.waitForFunction(() => document.querySelectorAll('#s-lista tr').length === 2);
-caso('saques em inglês, celular: separador inglês e sem rolagem lateral', (await p.textContent('#s-total')) === '105,000' && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+caso('saques em inglês, celular: separador inglês e sem rolagem lateral', (await p.textContent('#s-total')) === '135,000' && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 await p.screenshot({ path: '/s/saques-en-cel.png', fullPage: true });
 await p.close();
 

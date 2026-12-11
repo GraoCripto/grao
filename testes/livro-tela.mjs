@@ -21,7 +21,7 @@ const linhas = (p) => p.locator('#l-lista tr');
 
 let p = await abrir('/livro');
 await p.waitForFunction(() => document.querySelector('#l-existe').textContent !== '—');
-caso('cartões preenchidos', (await p.textContent('#l-criado')) === '105.000', await p.textContent('#l-criado'));
+caso('cartões preenchidos', (await p.textContent('#l-criado')) === '135.000', await p.textContent('#l-criado'));
 caso('comprado / vendido', (await p.textContent('#l-trocas')) === '500 / 2.000', await p.textContent('#l-trocas'));
 await p.waitForSelector('#l-lista .lv-tipo');
 caso('lista com todas as movimentações', (await linhas(p).count()) === Math.min(100, api.lista.length));

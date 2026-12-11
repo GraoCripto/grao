@@ -1,7 +1,7 @@
 // Mensagem no bloco: escreve, queima GRAO pela carteira e mostra as mensagens gravadas.
 import { createPublicClient, custom, parseAbi } from 'viem';
 import { $, pedir, estado, formatarGrao, inteiro, el, curto, exploradorTx, t, link } from './util.js';
-import { limparTexto, dadosDaMensagem, precisaRevisao, MAX_CARACTERES } from '../../comum/mensagem.js';
+import { limparTexto, dadosDaMensagem, precisaRevisao, comAgenda, MAX_CARACTERES } from '../../comum/mensagem.js';
 
 const abi = parseAbi(['function balanceOf(address) view returns (uint256)']);
 const REDES = {
@@ -21,6 +21,45 @@ const ERROS = {
 const erroTexto = (c) => (ERROS[c] ? t(...ERROS[c]) : c);
 
 let resumo = null;
+
+// ---- bloco escolhido (opcional): para onde a mensagem vai, pela mesma regra do servidor (mensagens.js blocoPara)
+function blocoPedido() {
+  const v = $('g-bloco').value.trim();
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n >= 1 && n <= 999_999_999 ? n : NaN;
+}
+function destino(pedido) {
+  const ocupados = new Set(resumo.ocupados || []);
+  const ok = pedido && pedido > resumo.ultimoBloco && pedido <= resumo.ultimoBloco + resumo.agendaMaxBlocos;
+  let b = ok ? pedido : resumo.ultimoBloco + 1;
+  while (ocupados.has(b)) b++;
+  return { bloco: b, valeOPedido: ok };
+}
+function avisoBloco() {
+  const a = $('g-bloco-aviso');
+  a.classList.remove('alerta');
+  if (!resumo) { a.textContent = ''; return; }
+  const p = blocoPedido();
+  if (p === null) { a.textContent = ''; return; }
+  if (Number.isNaN(p)) { a.textContent = t('Número de bloco inválido.', 'Invalid block number.'); a.classList.add('alerta'); return; }
+  const d = destino(p);
+  // quanto tempo falta (um bloco por minuto)
+  const min = p - resumo.ultimoBloco;
+  const quando = min < 90 ? t(`daqui a uns ${inteiro(min)} min`, `in about ${inteiro(min)} min`) : min < 2880 ? t(`daqui a umas ${inteiro(Math.round(min / 60))} h`, `in about ${inteiro(Math.round(min / 60))} h`) : t(`daqui a uns ${inteiro(Math.round(min / 1440))} dias`, `in about ${inteiro(Math.round(min / 1440))} days`);
+  if (!d.valeOPedido) {
+    a.classList.add('alerta');
+    a.textContent = p <= resumo.ultimoBloco
+      ? t(`O bloco #${inteiro(p)} já saiu. A mensagem iria para o #${inteiro(d.bloco)}.`, `Block #${inteiro(p)} has already been mined. The message would go to #${inteiro(d.bloco)}.`)
+      : t(`Longe demais: dá para escolher até o bloco #${inteiro(resumo.ultimoBloco + resumo.agendaMaxBlocos)} (um ano).`, `Too far: you can choose up to block #${inteiro(resumo.ultimoBloco + resumo.agendaMaxBlocos)} (one year).`);
+  } else if (d.bloco !== p) {
+    a.classList.add('alerta');
+    a.textContent = t(`O bloco #${inteiro(p)} já tem mensagem reservada. A sua iria para o #${inteiro(d.bloco)}.`, `Block #${inteiro(p)} already has a reserved message. Yours would go to #${inteiro(d.bloco)}.`);
+  } else {
+    a.textContent = t(`Livre! O bloco #${inteiro(p)} sai ${quando}. A mensagem fica reservada para ele.`, `Free! Block #${inteiro(p)} comes out ${quando}. The message is reserved for it.`);
+  }
+}
+
 let carteira = null; // { conta, leitor }
 let saldo = null;
 
@@ -34,7 +73,7 @@ function item(m) {
       : el('blockquote', { class: 'g-citacao' }, m.texto),
     el('div', { class: 'g-meta' },
       m.esperando
-        ? el('span', {}, t(`na fila para o bloco #${inteiro(m.bloco)}`, `queued for block #${inteiro(m.bloco)}`))
+        ? el('span', {}, m.pedido === m.bloco ? t(`reservada para o bloco #${inteiro(m.bloco)}`, `reserved for block #${inteiro(m.bloco)}`) : t(`na fila para o bloco #${inteiro(m.bloco)}`, `queued for block #${inteiro(m.bloco)}`))
         : el('a', { href: link(`/blocos?bloco=${m.bloco}`) }, t('bloco #', 'block #') + inteiro(m.bloco)),
       el('span', { class: 'mono' }, curto(m.pagador)),
       el('span', {}, `🔥 ${formatarGrao(m.queimado, 0)} GRAO`),
@@ -65,7 +104,14 @@ function previa() {
   $('g-aviso-revisao').classList.toggle('oculto', !(r.texto && precisaRevisao(r.texto)));
   $('g-erro-texto').classList.toggle('oculto', !r.erro || !bruto.trim());
   $('g-erro-texto').textContent = r.erro ? erroTexto(r.erro) : '';
-  if (resumo) $('g-previa-bloco').textContent = t(`no bloco #${inteiro(resumo.proximoBloco)} (ou no próximo livre), queimando ${formatarGrao(resumo.preco, 0)} GRAO`, `in block #${inteiro(resumo.proximoBloco)} (or the next free one), burning ${formatarGrao(resumo.preco, 0)} GRAO`);
+  if (resumo) {
+    const p = blocoPedido();
+    const d = destino(Number.isNaN(p) ? null : p);
+    $('g-previa-bloco').textContent = p && !Number.isNaN(p) && d.valeOPedido && d.bloco === p
+      ? t(`no bloco #${inteiro(p)} (reservado), queimando ${formatarGrao(resumo.preco, 0)} GRAO`, `in block #${inteiro(p)} (reserved), burning ${formatarGrao(resumo.preco, 0)} GRAO`)
+      : t(`no bloco #${inteiro(d.bloco)} (ou no próximo livre), queimando ${formatarGrao(resumo.preco, 0)} GRAO`, `in block #${inteiro(d.bloco)} (or the next free one), burning ${formatarGrao(resumo.preco, 0)} GRAO`);
+  }
+  avisoBloco();
   botaoGravar();
 }
 
@@ -73,7 +119,7 @@ function botaoGravar() {
   const b = $('g-gravar');
   if (!resumo) return;
   b.textContent = t(`🔥 Queimar ${formatarGrao(resumo.preco, 0)} GRAO e gravar`, `🔥 Burn ${formatarGrao(resumo.preco, 0)} GRAO and write`);
-  b.disabled = !carteira || !!limparTexto($('g-texto').value).erro || (saldo !== null && saldo < BigInt(resumo.preco));
+  b.disabled = !carteira || !!limparTexto($('g-texto').value).erro || Number.isNaN(blocoPedido()) || (saldo !== null && saldo < BigInt(resumo.preco));
 }
 
 async function trocarRede(chainId) {
@@ -114,16 +160,21 @@ $('g-gravar').onclick = async () => {
   const st = $('g-status');
   const { texto, erro } = limparTexto($('g-texto').value);
   if (erro) { st.textContent = erroTexto(erro); return; }
+  const pedido = blocoPedido();
+  if (Number.isNaN(pedido)) { st.textContent = t('Número de bloco inválido.', 'Invalid block number.'); return; }
   const b = $('g-gravar');
   b.disabled = true;
   try {
     const e = await estado();
     await atualizar();
-    if (!confirm(t(`Queimar ${formatarGrao(resumo.preco, 0)} GRAO para gravar:\n\n"${texto}"\n\nO GRAO queimado não volta, e o texto fica para sempre na blockchain.`, `Burn ${formatarGrao(resumo.preco, 0)} GRAO to write:\n\n"${texto}"\n\nBurned GRAO does not come back, and the text stays on the blockchain forever.`))) { botaoGravar(); return; }
+    const d = destino(pedido);
+    const onde = pedido && d.valeOPedido && d.bloco === pedido ? t(`no bloco #${inteiro(pedido)}`, `in block #${inteiro(pedido)}`) : t(`no bloco #${inteiro(d.bloco)} (ou no próximo livre)`, `in block #${inteiro(d.bloco)} (or the next free one)`);
+    if (!confirm(t(`Queimar ${formatarGrao(resumo.preco, 0)} GRAO para gravar ${onde}:\n\n"${texto}"\n\nO GRAO queimado não volta, e o texto fica para sempre na blockchain.`, `Burn ${formatarGrao(resumo.preco, 0)} GRAO to write ${onde}:\n\n"${texto}"\n\nBurned GRAO does not come back, and the text stays on the blockchain forever.`))) { botaoGravar(); return; }
     let [conta] = await window.ethereum.request({ method: 'eth_requestAccounts' });
     if (Number(await window.ethereum.request({ method: 'eth_chainId' })) !== e.chainId) await trocarRede(e.chainId);
     st.textContent = t('Confirme na sua carteira…', 'Confirm in your wallet…');
-    const tx = { from: conta, to: e.contrato, data: dadosDaMensagem(texto, resumo.preco) };
+    // com bloco escolhido, o "@<bloco>:" vai na frente do texto gravado (comum/mensagem.js)
+    const tx = { from: conta, to: e.contrato, data: dadosDaMensagem(comAgenda(texto, pedido), resumo.preco) };
     let hash;
     try {
       hash = await window.ethereum.request({ method: 'eth_sendTransaction', params: [tx] });
@@ -138,6 +189,7 @@ $('g-gravar').onclick = async () => {
     if (r && r.status !== 'success') { st.textContent = t('A rede recusou a transação (nada foi queimado além da taxa).', 'The network rejected the transaction (nothing was burned except the fee).'); return; }
     st.textContent = t('Queimado! Esperando o servidor ligar a mensagem ao bloco (uns 30 segundos)…', 'Burned! Waiting for the server to link the message to a block (about 30 seconds)…');
     $('g-texto').value = '';
+    $('g-bloco').value = '';
     for (let i = 0; i < 30; i++) {
       await new Promise((ok) => setTimeout(ok, 5000));
       await atualizar().catch(() => {});
@@ -158,5 +210,6 @@ $('g-gravar').onclick = async () => {
 };
 
 $('g-texto').addEventListener('input', previa);
+$('g-bloco').addEventListener('input', previa);
 atualizar().catch((e) => { $('g-lista').replaceChildren(el('p', { class: 'erro-texto' }, e.message)); });
 setInterval(() => atualizar().catch(() => {}), 30000);

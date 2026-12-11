@@ -47,7 +47,7 @@ async function conferirSaldos(r, quando) {
 
 // ---------- 1. o que os testes anteriores já fizeram ----------
 let r = await esperarLido(Number(await leitor.getBlockNumber()) - 6);
-caso('livro tem os 2 saques de teste (A 100.000, B 5.000)', r.totais.quantidade.saque === 2 && r.totais.criado === G(105_000).toString(), r.totais);
+caso('livro tem os 2 saques de teste (A 130.000, B 5.000)', r.totais.quantidade.saque === 2 && r.totais.criado === G(135_000).toString(), r.totais);
 const saques = r.lista.filter((l) => l.tipo === 'saque');
 caso('saque sai do contrato para a carteira', saques.every((l) => l.de === CONTRATO) && saques.some((l) => l.para === low(A.address)));
 const queimas = r.lista.filter((l) => l.tipo === 'queima');

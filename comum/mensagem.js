@@ -8,11 +8,26 @@
 //     a mais, mas eles ficam gravados para sempre na blockchain, junto com o pagamento.
 // O servidor lê o evento Pago, pega o texto da transação, confere o ref e liga a mensagem ao
 // próximo bloco. Qualquer um pode refazer essa conferência só com a blockchain.
+//
+// Bloco escolhido (desde 11/12/2026): o texto gravado começa com "@<bloco>:" (ex.: "@10000:Olá").
+// Esse começo entra no ref como o resto do texto, então ninguém consegue trocar o bloco depois, e não
+// conta nos 120 caracteres. A mensagem vai para esse bloco se ele ainda não saiu, está livre e é até
+// AGENDA_MAX_BLOCOS à frente; se já estiver ocupado, para o próximo livre depois dele; se já passou ou
+// está longe demais, para o próximo livre, como uma mensagem sem bloco escolhido.
 import { keccak256, toBytes, toHex, hexToBytes, encodeFunctionData, parseAbi } from 'viem';
 
 export const PREFIXO = 'GRAO-MSG:';
 export const MAX_CARACTERES = 120;
 export const MAX_BYTES = 480;
+export const AGENDA_MAX_BLOCOS = 525_600; // um ano de blocos à frente
+const AGENDA = /^@([1-9][0-9]{0,8}):/;
+/** Texto como vai na transação: com o bloco escolhido na frente, se houver. */
+export const comAgenda = (texto, bloco) => (bloco ? `@${bloco}:${texto}` : texto);
+/** Separa o bloco escolhido do texto ({ texto, bloco } com bloco null se não houver). */
+export function separarAgenda(bruto) {
+  const m = AGENDA.exec(bruto);
+  return m ? { texto: bruto.slice(m[0].length), bloco: Number(m[1]) } : { texto: bruto, bloco: null };
+}
 export const ABI_PAGAR = parseAbi(['function pagar(address recebedor, uint256 valor, uint16 queimaBps, uint16 mineradoresBps, bytes32 ref)']);
 const ZERO = '0x0000000000000000000000000000000000000000';
 // seletor (4 bytes) + 5 argumentos de 32 bytes
@@ -44,7 +59,11 @@ export function dadosDaMensagem(texto, valor) {
  * Tira o texto dos dados de uma transação (input). Devolve o texto se ele estiver lá,
  * for válido e bater com o ref do pagamento; senão { erro }.
  */
-const REGRA_MENSAGEM = { limpar: (x) => limparTexto(x), ref: (x) => refDaMensagem(x) };
+const REGRA_MENSAGEM = {
+  // o "@<bloco>:" da frente não conta no limite; o resto segue as regras do texto
+  limpar: (x) => { const a = separarAgenda(x); const r = limparTexto(a.texto); return r.erro ? r : { texto: comAgenda(r.texto, a.bloco) }; },
+  ref: (x) => refDaMensagem(x),
+};
 
 /** regra: { limpar(texto) -> {texto}|{erro}, ref(texto) -> bytes32 } (mensagem por padrão; o apelido usa outra) */
 export function textoDaTransacao(input, ref, regra = REGRA_MENSAGEM) {
@@ -90,7 +109,7 @@ function textoEmbrulhado(bytes, ref, regra) {
     if (i > 0) embrulhado = true;
     // o texto nunca tem o byte 0 (caractere de controle), então ele termina antes do primeiro 0
     let fim = fimRef;
-    while (fim < bytes.length && bytes[fim] !== 0 && fim - fimRef < MAX_BYTES) fim++;
+    while (fim < bytes.length && bytes[fim] !== 0 && fim - fimRef < MAX_BYTES + 12) fim++; // + o "@<bloco>:" da frente
     for (let n = fim; n > fimRef; n--) {
       let bruto;
       try { bruto = decodificar.decode(bytes.slice(fimRef, n)); } catch { continue; }

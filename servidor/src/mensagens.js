@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { db, lerEstado } from './db.js';
 import { leitor } from './publicacao.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { textoDaTransacao, precisaRevisao, PREFIXO, MAX_CARACTERES } from '../../comum/mensagem.js';
+import { textoDaTransacao, precisaRevisao, separarAgenda, PREFIXO, MAX_CARACTERES, AGENDA_MAX_BLOCOS } from '../../comum/mensagem.js';
 import { tratarApelido } from './apelidos.js';
 
 const WEI = 10n ** 18n;
@@ -27,19 +27,32 @@ CREATE TABLE IF NOT EXISTS mensagens (
 );
 CREATE INDEX IF NOT EXISTS mensagens_bloco ON mensagens (bloco);
 `);
+// bloco que a pessoa escolheu ("@<bloco>:" no começo do texto gravado; ver comum/mensagem.js)
+if (!db.prepare('PRAGMA table_info(mensagens)').all().some((c) => c.name === 'pedido')) db.exec('ALTER TABLE mensagens ADD COLUMN pedido INTEGER');
 
 // candidatos: pagamentos que queimaram tudo, sem recebedor, e ainda não foram processados
 // (apelidos usam o mesmo tipo de pagamento, com outro código: ver apelidos.js)
 const qCandidatos = db.prepare(`SELECT p.* FROM pagamentos p LEFT JOIN mensagens m ON m.tx = p.tx AND m.log = p.log
   LEFT JOIN apelidos a ON a.tx = p.tx AND a.log = p.log
   WHERE m.tx IS NULL AND a.tx IS NULL AND p.recebedor = ? AND p.para_mineradores = '0' AND p.queimado = p.valor ORDER BY p.bloco, p.log LIMIT 20`);
-const qUltimaFila = db.prepare('SELECT MAX(bloco) AS b FROM mensagens WHERE bloco IS NOT NULL');
-const inserir = db.prepare(`INSERT OR IGNORE INTO mensagens (tx, log, ref, pagador, valor, texto, erro, bloco, lida_em, oculta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+const qOcupado = db.prepare('SELECT 1 FROM mensagens WHERE bloco = ? AND texto IS NOT NULL');
+const qOcupados = db.prepare('SELECT bloco FROM mensagens WHERE texto IS NOT NULL AND bloco > ? ORDER BY bloco LIMIT 2000');
+
+/**
+ * Em que bloco a mensagem fica: o escolhido, se ainda não saiu, está livre e é até AGENDA_MAX_BLOCOS à
+ * frente; ocupado, o próximo livre depois dele; sem escolha, já passado ou longe demais, o próximo
+ * livre depois do último bloco fechado. Uma mensagem por bloco.
+ */
+export function blocoPara(pedido, ultimo = Number(lerEstado('ultimo_bloco', '0'))) {
+  let b = pedido && pedido > ultimo && pedido <= ultimo + AGENDA_MAX_BLOCOS ? pedido : ultimo + 1;
+  while (qOcupado.get(b)) b++;
+  return b;
+}
+const inserir = db.prepare(`INSERT OR IGNORE INTO mensagens (tx, log, ref, pagador, valor, texto, erro, bloco, lida_em, oculta, pedido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 const qDoBloco = db.prepare('SELECT * FROM mensagens WHERE bloco = ? AND texto IS NOT NULL');
 const qRecentes = db.prepare('SELECT * FROM mensagens WHERE texto IS NOT NULL ORDER BY bloco DESC LIMIT ?');
 const qRecusadas = db.prepare('SELECT * FROM mensagens WHERE texto IS NULL ORDER BY lida_em DESC LIMIT 20');
 const qDoPagador = db.prepare('SELECT * FROM mensagens WHERE pagador = ? ORDER BY lida_em DESC LIMIT 20');
-const qNaFila = db.prepare('SELECT COUNT(*) AS n FROM mensagens WHERE texto IS NOT NULL AND bloco > ?');
 
 let processando = false;
 /** Processa os pagamentos novos. Devolve as mensagens aceitas. */
@@ -57,14 +70,14 @@ export async function processarMensagens() {
         ({ texto, erro } = textoDaTransacao(tx.input, p.ref));
         if (erro) texto = null;
       }
-      // a mensagem vai para o próximo bloco que ainda não tem mensagem (uma por bloco)
-      let bloco = null;
+      // o bloco escolhido ("@<bloco>:") ou o próximo livre (uma mensagem por bloco)
+      let bloco = null, pedido = null;
       if (texto) {
-        const ultimo = Number(lerEstado('ultimo_bloco', '0'));
-        bloco = Math.max(ultimo, qUltimaFila.get().b || 0) + 1;
+        ({ texto, bloco: pedido } = separarAgenda(texto));
+        bloco = blocoPara(pedido);
       }
       const oculta = texto && precisaRevisao(texto) ? 2 : 0;
-      inserir.run(p.tx, p.log, p.ref, p.pagador, p.valor, texto, erro, bloco, Math.floor(Date.now() / 1000), oculta);
+      inserir.run(p.tx, p.log, p.ref, p.pagador, p.valor, texto, erro, bloco, Math.floor(Date.now() / 1000), oculta, pedido);
       if (texto) {
         aceitas.push({ texto, bloco, tx: p.tx });
         avisar({ tx: p.tx, log: p.log, texto, bloco, pagador: p.pagador, valor: p.valor, oculta });
@@ -80,16 +93,17 @@ export async function processarMensagens() {
 // leitura do texto melhorou (ex.: carteiras de conta inteligente, 07/12/2026), viram mensagem
 // no próximo bloco livre, pela mesma regra de qualquer outra.
 const qRecusadasTexto = db.prepare(`SELECT * FROM mensagens WHERE texto IS NULL AND erro IN ('sem-texto','utf8','nao-normalizado','ref','caractere','longo','vazio')`);
-const aceitar = db.prepare('UPDATE mensagens SET texto = ?, erro = NULL, bloco = ?, oculta = ? WHERE tx = ? AND log = ? AND texto IS NULL');
+const aceitar = db.prepare('UPDATE mensagens SET texto = ?, erro = NULL, bloco = ?, oculta = ?, pedido = ? WHERE tx = ? AND log = ? AND texto IS NULL');
 export async function reverRecusadas() {
   const aceitas = [];
   for (const m of qRecusadasTexto.all()) {
     const tx = await leitor.getTransaction({ hash: m.tx });
-    const { texto } = textoDaTransacao(tx.input, m.ref);
-    if (!texto) continue;
-    const bloco = Math.max(Number(lerEstado('ultimo_bloco', '0')), qUltimaFila.get().b || 0) + 1;
+    const lido = textoDaTransacao(tx.input, m.ref);
+    if (!lido.texto) continue;
+    const { texto, bloco: pedido } = separarAgenda(lido.texto);
+    const bloco = blocoPara(pedido);
     const oculta = precisaRevisao(texto) ? 2 : 0;
-    aceitar.run(texto, bloco, oculta, m.tx, m.log);
+    aceitar.run(texto, bloco, oculta, pedido, m.tx, m.log);
     aceitas.push({ texto, bloco, tx: m.tx });
     avisar({ tx: m.tx, log: m.log, texto, bloco, pagador: m.pagador, valor: m.valor, oculta });
   }
@@ -105,6 +119,7 @@ const publica = (m, ultimo) => ({
   queimado: m.valor,
   tx: m.tx,
   esperando: m.bloco > ultimo, // o bloco ainda não saiu
+  pedido: m.pedido ?? null, // bloco que a pessoa escolheu (se escolheu)
 });
 
 /** Mensagem de um bloco (só se o bloco já existe). */
@@ -116,7 +131,7 @@ export function mensagemDoBloco(numero) {
 /** Resumo para a página: preço, regras, fila e as últimas mensagens. */
 export function resumoMensagens(limite = 50, pagador = null) {
   const ultimo = Number(lerEstado('ultimo_bloco', '0'));
-  const fila = qUltimaFila.get().b || 0;
+  const ocupados = qOcupados.all(ultimo).map((r) => r.bloco);
   return {
     preco: PRECO.toString(),
     prefixo: PREFIXO,
@@ -124,8 +139,10 @@ export function resumoMensagens(limite = 50, pagador = null) {
     contrato: config.contrato,
     chainId: config.chainId,
     ultimoBloco: ultimo,
-    proximoBloco: Math.max(ultimo, fila) + 1,
-    naFila: qNaFila.get(ultimo).n,
+    proximoBloco: blocoPara(null, ultimo),
+    agendaMaxBlocos: AGENDA_MAX_BLOCOS,
+    ocupados, // blocos à frente que já têm mensagem (a página mostra para onde a escolhida vai)
+    naFila: ocupados.filter((b) => b < blocoPara(null, ultimo)).length, // antes do próximo livre (as agendadas mais longe não contam)
     mensagens: qRecentes.all(Math.min(200, limite)).map((m) => publica(m, ultimo)),
     recusadas: qRecusadas.all().map((m) => ({ tx: m.tx, pagador: m.pagador, queimado: m.valor, erro: m.erro })),
     ...(pagador ? { doPagador: qDoPagador.all(pagador).map((m) => (m.texto ? publica(m, ultimo) : { tx: m.tx, erro: m.erro, queimado: m.valor })) } : {}),
