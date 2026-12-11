@@ -8,3 +8,12 @@ estado().then((e) => {
     else s.textContent = e.contrato;
   }
 }).catch(() => {});
+
+// mineração ligada: continua nesta página com a barrinha (js/barra-mineracao.js). Só quem ligou carrega
+// o minerador; a página Minerar cuida de si mesma.
+try {
+  if (localStorage.getItem('grao-minerando') && !/(^|\/)minerar(\.html)?\/?$/.test(location.pathname)) {
+    const u = new URL(import.meta.url);
+    import(new URL('./barra-mineracao.js' + u.search, u).href).catch(() => {});
+  }
+} catch {}

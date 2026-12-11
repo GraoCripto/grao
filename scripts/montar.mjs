@@ -90,7 +90,7 @@ fs.writeFileSync(path.join(saida, 'selo-quadro.html'), fs.readFileSync(path.join
 fs.writeFileSync(path.join(saida, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="9" ry="13" transform="rotate(30 16 16)" fill="#b7791f"/><path d="M11 25 C 15 18, 17 13, 22 7" stroke="#f6e7c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>');
 
 const comum = { bundle: true, minify: true, target: ['es2020'], legalComments: 'none', logLevel: 'warning' };
-const paginas = fs.readdirSync(path.join(src, 'js')).filter((f) => f.startsWith('pagina-') || f === 'base.js' || f === 'selo-quadro.js');
+const paginas = fs.readdirSync(path.join(src, 'js')).filter((f) => f.startsWith('pagina-') || f === 'base.js' || f === 'barra-mineracao.js' || f === 'selo-quadro.js');
 await build({ ...comum, entryPoints: paginas.map((f) => path.join(src, 'js', f)), outdir: path.join(saida, 'js'), format: 'esm' });
 await build({ ...comum, entryPoints: [path.join(src, 'js', 'trabalhador.js')], outfile: path.join(saida, 'js', 'trabalhador.js'), format: 'iife' });
 await build({ ...comum, entryPoints: [path.join(src, 'js', 'trabalhador-gpu.js')], outfile: path.join(saida, 'js', 'trabalhador-gpu.js'), format: 'iife' });

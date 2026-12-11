@@ -1,31 +1,17 @@
-import { criarCliente } from '../../comum/cliente.js';
 import { $, pedir, estado, ehEndereco, formatarGrao, taxa, el, inteiro, hora, curto, t, LOCALE, link, erroTxt } from './util.js';
 import { criarIdentidade, contaSalva, salvarConta, ehIdentidadeLocal } from './identidade.js';
+import { ehCelular, modos, criarMotor, lerMineracao, salvarMineracao, CHAVE_MINERANDO, prefereGpu, salvarPrefGpu, continuarEscondida, salvarContinuarEscondida, temPlaca, pegarTrava } from './motor.js';
 
-const ehCelular = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const nucleos = Math.max(1, navigator.hardwareConcurrency || 2);
 let carregando = false;
-
-const MODOS = {
-  leve: () => ({ n: 1, duty: ehCelular && !carregando ? 0.3 : 0.5, desc: ehCelular ? t('Um pedaço de um núcleo, para não esquentar o celular.', 'Part of one core, so the phone does not heat up.') : t('Meio núcleo. Você quase não percebe.', 'Half a core. You will barely notice it.') }),
-  medio: () => ({ n: Math.max(1, Math.floor(nucleos / 2)), duty: 0.8, desc: t(`${Math.max(1, Math.floor(nucleos / 2))} de ${nucleos} núcleos. O ventilador pode ligar.`, `${Math.max(1, Math.floor(nucleos / 2))} of ${nucleos} cores. The fan may turn on.`) }),
-  maximo: () => ({ n: Math.max(1, nucleos - 1), duty: 1, desc: t(`${Math.max(1, nucleos - 1)} de ${nucleos} núcleos, força total. Esquenta e gasta mais energia.`, `${Math.max(1, nucleos - 1)} of ${nucleos} cores, full power. Runs hot and uses more energy.`) }),
-};
-// placa de vídeo (WebGPU): um trabalhador só, a intensidade vira o tempo de descanso
-const MODOS_GPU = {
-  leve: () => ({ n: 1, duty: 0.25, desc: t('Placa de vídeo com folga: ela trabalha 1 parte e descansa 3.', 'Graphics card with room to spare: it works 1 part and rests 3.') }),
-  medio: () => ({ n: 1, duty: 0.6, desc: t('Placa de vídeo em ritmo médio. O ventilador pode ligar.', 'Graphics card at a medium pace. The fan may turn on.') }),
-  maximo: () => ({ n: 1, duty: 1, desc: t('Placa de vídeo em força total. Esquenta e gasta mais energia.', 'Graphics card at full power. Runs hot and uses more energy.') }),
-};
 let gpuDisponivel = false;
 let usarGpu = false;
-const modoAtual = () => (usarGpu ? MODOS_GPU : MODOS)[modo]();
-const lerPref = () => { try { return localStorage.getItem('grao-gpu'); } catch { return null; } };
-const salvarPref = (v) => { try { localStorage.setItem('grao-gpu', v ? '1' : '0'); } catch {} };
+const modoAtual = () => modos(usarGpu, carregando)[modo];
 
-let modo = 'leve';
+let modo = lerMineracao()?.modo || 'leve';
 let conta = null;
-let cliente = null;
+let motor = null; // a mineração rodando nesta aba
+let trava = null; // só uma aba do navegador mina por vez (motor.js)
+let remoto = false; // ligada, mas rodando em outra aba
 
 function mostrarModo() {
   for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
@@ -63,7 +49,7 @@ $('m-copiar').onclick = async () => {
 $('m-endereco').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('m-usar').click(); });
 $('m-sem-carteira').onclick = () => definirConta(criarIdentidade().address, true);
 $('m-trocar').onclick = async () => {
-  if (cliente) await parar();
+  if (motor || remoto) await parar();
   conta = null;
   $('m-sem-conta').classList.remove('oculto');
   $('m-com-conta').classList.add('oculto');
@@ -73,7 +59,8 @@ for (const b of document.querySelectorAll('[data-modo]')) {
   b.onclick = () => {
     modo = b.dataset.modo;
     mostrarModo();
-    if (cliente) { const m = modoAtual(); cliente.intensidade(m.n, m.duty); }
+    if (lerMineracao()) salvarMineracao({ conta, modo }); // a barrinha das outras abas acompanha
+    if (motor) { const m = modoAtual(); motor.intensidade(m.n, m.duty); }
   };
 }
 
@@ -96,70 +83,69 @@ function aoAtualizar(e) {
   if (e.minuto !== ultimoMinuto) { ultimoMinuto = e.minuto; setTimeout(atualizarSaldo, 12000); }
 }
 
-// Coordenação na própria página (navegador sem worker dentro de worker): como era antes.
-function clienteNaPagina({ api, n, duty, gpu }) {
-  return criarCliente({
-    api, conta, trabalhadores: n, duty,
-    criarTrabalhador(aoMensagem) {
-      const w = new Worker(gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
-      w.onmessage = (ev) => (ev.data.tipo === 'gpu-falhou' ? gpuFalhou(ev.data.erro) : aoMensagem(ev.data));
-      return { enviar: (msg) => w.postMessage(msg), encerrar: () => w.terminate() };
-    },
-    aoAtualizar,
-  });
+function botaoLigado(v) {
+  $('m-iniciar').textContent = v ? t('■ Parar', '■ Stop') : t('⛏ Minerar', '⛏ Mine');
+  $('m-iniciar').classList.toggle('ligado', v);
 }
-
-// Coordenação num worker (js/coordenador.js): continua no ritmo certo com a aba escondida ou minimizada.
-// Mesmo jeito de usar que o criarCliente.
-function clienteNoWorker(op) {
-  let w;
-  try { w = new Worker('/js/coordenador.js'); } catch { return clienteNaPagina(op); }
-  let ultimo = { rodando: false, pausado: false, hashrate: 0, sharesMinuto: 0, segundosRestantes: 60, mineradoresAgora: 0, erro: null };
-  let reserva = null; // cliente na página, se o worker não puder criar trabalhadores
-  let pausado = false;
-  let aoParar = null;
-  const proxy = {
-    iniciar() { w.postMessage({ tipo: 'iniciar', ...op, conta }); },
-    intensidade(n, duty) { op = { ...op, n, duty }; if (reserva) reserva.intensidade(n, duty); else w.postMessage({ tipo: 'intensidade', n, duty }); },
-    pausar(p) { pausado = Boolean(p); if (reserva) reserva.pausar(p); else w.postMessage({ tipo: 'pausar', pausado }); },
-    estado: () => (reserva ? reserva.estado() : { ...ultimo }),
-    parar() {
-      if (reserva) { w.terminate(); return reserva.parar(); }
-      return new Promise((fim) => {
-        const acabar = () => { w.terminate(); fim(); };
-        aoParar = acabar;
-        setTimeout(acabar, 10000); // não espera para sempre pelas últimas shares
-        w.postMessage({ tipo: 'parar' });
-      });
-    },
-  };
-  w.onmessage = (ev) => {
-    const m = ev.data;
-    if (m.tipo === 'estado') { ultimo = m.e; aoAtualizar(m.e); }
-    else if (m.tipo === 'gpu-falhou') gpuFalhou(m.erro);
-    else if (m.tipo === 'parado') { if (m.e) ultimo = m.e; if (aoParar) aoParar(); }
-    else if (m.tipo === 'sem-aninhado') { w.terminate(); reserva = clienteNaPagina(op); reserva.iniciar(); if (pausado) reserva.pausar(true); }
-  };
-  w.onerror = () => { if (!reserva) { reserva = clienteNaPagina(op); reserva.iniciar(); } };
-  return proxy;
+function ligarMotor() {
+  const m = modoAtual();
+  motor = criarMotor({ api: window.GRAO_API || location.origin, conta, n: m.n, duty: m.duty, gpu: usarGpu, aoEstado: aoAtualizar, aoGpuFalhou: gpuFalhou });
+  motor.iniciar();
+  if (document.hidden && !continuarEscondida()) motor.pausar(true);
+}
+async function desligarMotor() {
+  const c = motor; motor = null;
+  if (c) { await c.parar(); mostrar(c.estado()); }
+}
+function mostrarRemoto() {
+  mostrar({ rodando: false, pausado: false, hashrate: 0, sharesMinuto: 0, segundosRestantes: 60, mineradoresAgora: 0, erro: null });
+  $('m-status').textContent = t('Minerando em outra aba deste navegador', 'Mining in another tab of this browser');
+  $('m-pulso').classList.add('ativo');
+}
+// outra aba está minerando: quando ela fechar ou sair do site, esta assume (só se estiver à vista)
+function esperarTrava() {
+  const id = setInterval(async () => {
+    if (!remoto) { clearInterval(id); return; }
+    if (document.hidden) return;
+    const tr = await pegarTrava();
+    if (!tr) return;
+    if (!remoto) { tr.soltar(); clearInterval(id); return; }
+    clearInterval(id);
+    remoto = false; trava = tr;
+    ligarMotor();
+  }, 3000);
 }
 
 async function iniciar() {
-  const m = modoAtual();
-  cliente = clienteNoWorker({ api: window.GRAO_API || location.origin, n: m.n, duty: m.duty, gpu: usarGpu });
-  cliente.iniciar();
-  if (document.hidden && !continuarEscondida()) cliente.pausar(true);
-  $('m-iniciar').textContent = t('■ Parar', '■ Stop');
-  $('m-iniciar').classList.add('ligado');
+  if (motor || remoto || !conta) return;
+  salvarMineracao({ conta, modo }); // as outras páginas do site continuam a mineração
+  botaoLigado(true);
+  const tr = await pegarTrava();
+  if (!lerMineracao()) { if (tr) tr.soltar(); botaoLigado(false); return; } // parou enquanto esperava
+  if (!tr) { remoto = true; mostrarRemoto(); esperarTrava(); return; }
+  trava = tr;
+  ligarMotor();
 }
 async function parar() {
-  const c = cliente; cliente = null;
-  $('m-iniciar').textContent = t('⛏ Minerar', '⛏ Mine');
-  $('m-iniciar').classList.remove('ligado');
-  if (c) { await c.parar(); mostrar(c.estado()); }
+  salvarMineracao(null);
+  remoto = false;
+  botaoLigado(false);
+  await desligarMotor();
+  if (trava) { trava.soltar(); trava = null; }
+  mostrar({ rodando: false, pausado: false, hashrate: 0, sharesMinuto: 0, segundosRestantes: 60, mineradoresAgora: 0, erro: null });
   atualizarSaldo();
 }
-$('m-iniciar').onclick = () => (cliente ? parar() : iniciar());
+// troca de placa/processador sem largar a trava nem a marca de ligada
+async function reiniciar() { if (!motor) return; await desligarMotor(); ligarMotor(); }
+$('m-iniciar').onclick = () => (motor || remoto ? parar() : iniciar());
+
+// parou (ou mudou o ritmo) pela barrinha de outra aba
+addEventListener('storage', (ev) => {
+  if (ev.key !== CHAVE_MINERANDO && ev.key !== null) return;
+  const s = lerMineracao();
+  if (!s && (motor || remoto)) { parar(); return; }
+  if (s && s.modo !== modo) { modo = s.modo; mostrarModo(); if (motor) { const m = modoAtual(); motor.intensidade(m.n, m.duty); } }
+});
 
 // a placa não abriu ou calculou errado: volta para o processador sem parar a mineração
 async function gpuFalhou(erro) {
@@ -171,52 +157,40 @@ async function gpuFalhou(erro) {
   aviso.textContent = t('A placa de vídeo não funcionou neste navegador, então a mineração continua no processador.', 'The graphics card did not work in this browser, so mining continues on the processor.') + (erro ? ` (${erro})` : '');
   aviso.classList.remove('oculto');
   mostrarModo();
-  if (cliente) { await parar(); iniciar(); }
+  await reiniciar();
 }
 async function trocarGpu(v) {
   usarGpu = v && gpuDisponivel;
-  salvarPref(usarGpu);
+  salvarPrefGpu(usarGpu);
   mostrarModo();
-  if (cliente) { await parar(); iniciar(); }
+  await reiniciar();
 }
 $('m-gpu').onchange = () => trocarGpu($('m-gpu').checked);
 
 // a opção só aparece se o navegador tiver WebGPU e uma placa; no computador já vem ligada
-(async () => {
-  try {
-    const semPlaca = () => {
-      if (ehCelular) return;
-      const aviso = $('m-gpu-aviso');
-      aviso.textContent = t('Este navegador não liberou a placa de vídeo, então a mineração usa só o processador. No Chrome, veja se "Usar aceleração de gráficos quando disponível" está ligado (Configurações → Sistema) e se o driver da placa está atualizado.', 'This browser did not allow the graphics card, so mining uses only the processor. In Chrome, check that "Use graphics acceleration when available" is on (Settings → System) and that the graphics driver is up to date.');
-      aviso.classList.remove('oculto');
-    };
-    if (!navigator.gpu) return semPlaca();
-    const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!ad || (ad.info && ad.info.isFallbackAdapter) || ad.isFallbackAdapter) return semPlaca();
+const placaPronta = (async () => {
+  if (await temPlaca()) {
     gpuDisponivel = true;
-    const pref = lerPref();
-    usarGpu = pref === null ? !ehCelular : pref === '1';
+    usarGpu = prefereGpu();
     $('m-gpu').checked = usarGpu;
     $('m-gpu-caixa').classList.remove('oculto');
     mostrarModo();
-    if (cliente && usarGpu) { await parar(); iniciar(); } // começou a minerar antes da placa ser achada
-  } catch {}
+    if (motor && usarGpu) await reiniciar(); // começou a minerar antes da placa ser achada
+  } else if (!ehCelular) {
+    const aviso = $('m-gpu-aviso');
+    aviso.textContent = t('Este navegador não liberou a placa de vídeo, então a mineração usa só o processador. No Chrome, veja se "Usar aceleração de gráficos quando disponível" está ligado (Configurações → Sistema) e se o driver da placa está atualizado.', 'This browser did not allow the graphics card, so mining uses only the processor. In Chrome, check that "Use graphics acceleration when available" is on (Settings → System) and that the graphics driver is up to date.');
+    aviso.classList.remove('oculto');
+  }
 })();
 
 // aba escondida ou janela minimizada: pausa, a não ser que a pessoa tenha pedido para continuar
 // (no celular a opção vem desligada: o sistema congela a página de qualquer jeito)
-const lerFundo = () => { try { return localStorage.getItem('grao-fundo'); } catch { return null; } };
-const salvarFundo = (v) => { try { localStorage.setItem('grao-fundo', v ? '1' : '0'); } catch {} };
-{
-  const pref = lerFundo();
-  $('m-fundo').checked = pref === null ? !ehCelular : pref === '1';
-}
-function continuarEscondida() { return $('m-fundo').checked; }
+$('m-fundo').checked = continuarEscondida();
 $('m-fundo').onchange = () => {
-  salvarFundo(continuarEscondida());
-  if (cliente) cliente.pausar(document.hidden && !continuarEscondida());
+  salvarContinuarEscondida($('m-fundo').checked);
+  if (motor) motor.pausar(document.hidden && !continuarEscondida());
 };
-document.addEventListener('visibilitychange', () => { if (cliente) cliente.pausar(document.hidden && !continuarEscondida()); });
+document.addEventListener('visibilitychange', () => { if (motor) motor.pausar(document.hidden && !continuarEscondida()); });
 
 let limiteBlocos = 30;
 const pct = (v) => v.toLocaleString(LOCALE, { maximumFractionDigits: v < 10 ? 1 : 0 }) + '%';
@@ -264,7 +238,7 @@ async function atualizarSaldo() {
   } catch {}
 }
 $('m-mais').onclick = () => { limiteBlocos = Math.min(200, limiteBlocos + 50); atualizarSaldo(); };
-setInterval(() => { if (cliente) atualizarSaldo(); }, 30000);
+setInterval(() => { if (motor) atualizarSaldo(); }, 30000);
 
 // celular: avisa e, no Android, aproveita quando está carregando
 if (ehCelular) {
@@ -272,7 +246,7 @@ if (ehCelular) {
   p.classList.remove('oculto');
   p.textContent = t('No celular, a mineração só acontece com esta página aberta na tela.', 'On a phone, mining only happens while this page is open on the screen.');
   if (navigator.getBattery) navigator.getBattery().then((b) => {
-    const att = () => { carregando = b.charging; p.textContent = t('No celular, a mineração só acontece com esta página aberta na tela.', 'On a phone, mining only happens while this page is open on the screen.') + (b.charging ? t(' Carregando: o modo leve usa um pouco mais.', ' Charging: light mode uses a little more.') : ''); if (cliente && modo === 'leve') cliente.intensidade(1, MODOS.leve().duty); };
+    const att = () => { carregando = b.charging; p.textContent = t('No celular, a mineração só acontece com esta página aberta na tela.', 'On a phone, mining only happens while this page is open on the screen.') + (b.charging ? t(' Carregando: o modo leve usa um pouco mais.', ' Charging: light mode uses a little more.') : ''); if (motor && modo === 'leve') { const m = modoAtual(); motor.intensidade(m.n, m.duty); } };
     b.addEventListener('chargingchange', att); att();
   }).catch(() => {});
 }
@@ -280,6 +254,11 @@ if (ehCelular) {
 mostrarModo();
 const salva = contaSalva();
 if (salva && ehEndereco(salva)) definirConta(salva, ehIdentidadeLocal(salva));
+// a mineração estava ligada (nesta página ou em outra do site): continua sozinha, com a placa já escolhida
+{
+  const lig = lerMineracao();
+  if (lig && conta === lig.conta) placaPronta.then(() => iniciar());
+}
 
 // números ao vivo no topo
 async function atualizarTopo() {

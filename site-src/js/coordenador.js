@@ -4,6 +4,7 @@
 // perderia o começo de cada minuto. Os trabalhadores são workers dentro deste worker.
 //   entrada: { tipo:'iniciar', api, conta, n, duty, gpu } | { tipo:'intensidade', n, duty } | { tipo:'pausar', pausado } | { tipo:'parar' }
 //   saída:   { tipo:'estado', e } | { tipo:'gpu-falhou', erro } | { tipo:'parado', e } | { tipo:'sem-aninhado' }
+//            | { tipo:'guardadas'|'enviadas', minuto, t?, nonces }
 import { criarCliente } from '../../comum/cliente.js';
 
 let cliente = null;
@@ -24,6 +25,9 @@ self.onmessage = async (ev) => {
         return { enviar: (x) => w.postMessage(x), encerrar: () => w.terminate() };
       },
       aoAtualizar: (e) => self.postMessage({ tipo: 'estado', e }),
+      // cópia das shares ainda não entregues, para a página mandar se for fechada (js/motor.js)
+      aoGuardar: (minuto, t, nonces) => self.postMessage({ tipo: 'guardadas', minuto, t, nonces }),
+      aoEnviado: (minuto, nonces) => self.postMessage({ tipo: 'enviadas', minuto, nonces }),
     });
     cliente.iniciar();
   } else if (m.tipo === 'intensidade') {

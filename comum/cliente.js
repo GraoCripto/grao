@@ -25,7 +25,9 @@ const esperaMs = (s) => (Number.isFinite(s) ? Math.min(60, Math.max(1, s)) : 5) 
 // aviso de falha num pedido; o código do redirecionamento é só um número (nada do texto do servidor)
 const semConexao = (e) => (e?.redirecionamento ? `o servidor mandou um redirecionamento (HTTP ${e.redirecionamento}), que não é seguido` : 'sem conexão com o servidor');
 
-export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarTrabalhador, aoAtualizar = () => {}, aoLog = () => {} }) {
+// aoGuardar(minuto, t, nonces) / aoEnviado(minuto, nonces): opcionais, para o site guardar uma cópia
+// das shares ainda não entregues e mandá-las na hora de trocar de página (js/motor.js)
+export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarTrabalhador, aoAtualizar = () => {}, aoLog = () => {}, aoGuardar = null, aoEnviado = null }) {
   conta = conta.toLowerCase();
   const est = {
     conta,
@@ -64,6 +66,7 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
       let l = pendentes.get(msg.minuto);
       if (!l) pendentes.set(msg.minuto, (l = []));
       l.push(...achados);
+      if (aoGuardar) aoGuardar(msg.minuto, tDoMinuto.get(msg.minuto), achados);
     }
   }
 
@@ -112,6 +115,7 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
         const r = await pedir('/api/shares', { conta, minuto, t: tDoMinuto.get(minuto), nonces: lote });
         // só números inteiros entram na contagem (ela vai para a tela)
         const aceitos = Number.isInteger(r.aceitos) ? r.aceitos : 0;
+        if (aoEnviado) aoEnviado(minuto, lote);
         est.aceitos += aceitos; est.recusados += Number.isInteger(r.recusados) ? r.recusados : 0;
         // outra máquina deste endereço travou outro `t` neste minuto: passa a usar o mesmo, senão
         // as shares abaixo dele não contam (servidor de 05/12/2026 em diante)
@@ -127,7 +131,7 @@ export function criarCliente({ api, conta, trabalhadores = 1, duty = 0.5, criarT
         if (minuto === est.minuto) { est.sharesMinuto += aceitos; est.mineradoresAgora = r.mineradores; }
         est.erro = null;
       } catch (e) {
-        if (/minuto encerrado/.test(e.message)) { aoLog(`shares do minuto ${minuto} chegaram tarde`); est.recusados += lote.length; }
+        if (/minuto encerrado/.test(e.message)) { aoLog(`shares do minuto ${minuto} chegaram tarde`); est.recusados += lote.length; if (aoEnviado) aoEnviado(minuto, lote); }
         else { est.erro = semConexao(e); const v = pendentes.get(minuto) || []; pendentes.set(minuto, v.concat(lote)); }
       }
     }
