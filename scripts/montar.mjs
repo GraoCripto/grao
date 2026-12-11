@@ -175,12 +175,15 @@ fs.writeFileSync(path.join(pasta, 'README.txt'), [
 // pacote para download
 const zip = path.join(saida, 'download', 'graominer.zip');
 fs.rmSync(zip, { force: true });
-// zip com permissão de execução no minerar.sh (o zipfile do python guarda o modo do arquivo)
+// zip com permissão de execução no minerar.sh (o zipfile do python guarda o modo do arquivo).
+// Data fixa dentro do zip: o arquivo só muda quando algum arquivo do minerador muda de verdade,
+// e não a cada publicação do site (quem confere a impressão digital do zip não leva alarme falso).
 execFileSync('python3', ['-c', `
 import zipfile, os, sys
 z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
 for f in sys.argv[2:]:
     i = zipfile.ZipInfo.from_file(f, os.path.basename(f)); i.compress_type = zipfile.ZIP_DEFLATED
+    i.date_time = (2026, 12, 6, 0, 0, 0); i.external_attr = ((0o755 if f.endswith('.sh') else 0o644) | 0o100000) << 16
     z.writestr(i, open(f, 'rb').read())
 z.close()`, zip, ...['graominer.cjs', 'minerar.bat', 'minerar.sh', 'LEIA-ME.txt', 'README.txt'].map((f) => path.join(pasta, f))]);
 console.log(`site montado em ${saida} (versão ${versao}); minerador em ${pasta}`);
