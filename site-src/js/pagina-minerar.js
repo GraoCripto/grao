@@ -91,25 +91,64 @@ function mostrar(e) {
 }
 
 let ultimoMinuto = null;
-async function iniciar() {
-  const m = modoAtual();
-  const comGpu = usarGpu;
-  cliente = criarCliente({
-    api: window.GRAO_API || location.origin,
-    conta,
-    trabalhadores: m.n,
-    duty: m.duty,
+function aoAtualizar(e) {
+  mostrar(e);
+  if (e.minuto !== ultimoMinuto) { ultimoMinuto = e.minuto; setTimeout(atualizarSaldo, 12000); }
+}
+
+// Coordenação na própria página (navegador sem worker dentro de worker): como era antes.
+function clienteNaPagina({ api, n, duty, gpu }) {
+  return criarCliente({
+    api, conta, trabalhadores: n, duty,
     criarTrabalhador(aoMensagem) {
-      const w = new Worker(comGpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
+      const w = new Worker(gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
       w.onmessage = (ev) => (ev.data.tipo === 'gpu-falhou' ? gpuFalhou(ev.data.erro) : aoMensagem(ev.data));
       return { enviar: (msg) => w.postMessage(msg), encerrar: () => w.terminate() };
     },
-    aoAtualizar(e) {
-      mostrar(e);
-      if (e.minuto !== ultimoMinuto) { ultimoMinuto = e.minuto; setTimeout(atualizarSaldo, 12000); }
-    },
+    aoAtualizar,
   });
+}
+
+// Coordenação num worker (js/coordenador.js): continua no ritmo certo com a aba escondida ou minimizada.
+// Mesmo jeito de usar que o criarCliente.
+function clienteNoWorker(op) {
+  let w;
+  try { w = new Worker('/js/coordenador.js'); } catch { return clienteNaPagina(op); }
+  let ultimo = { rodando: false, pausado: false, hashrate: 0, sharesMinuto: 0, segundosRestantes: 60, mineradoresAgora: 0, erro: null };
+  let reserva = null; // cliente na página, se o worker não puder criar trabalhadores
+  let pausado = false;
+  let aoParar = null;
+  const proxy = {
+    iniciar() { w.postMessage({ tipo: 'iniciar', ...op, conta }); },
+    intensidade(n, duty) { op = { ...op, n, duty }; if (reserva) reserva.intensidade(n, duty); else w.postMessage({ tipo: 'intensidade', n, duty }); },
+    pausar(p) { pausado = Boolean(p); if (reserva) reserva.pausar(p); else w.postMessage({ tipo: 'pausar', pausado }); },
+    estado: () => (reserva ? reserva.estado() : { ...ultimo }),
+    parar() {
+      if (reserva) { w.terminate(); return reserva.parar(); }
+      return new Promise((fim) => {
+        const acabar = () => { w.terminate(); fim(); };
+        aoParar = acabar;
+        setTimeout(acabar, 10000); // não espera para sempre pelas últimas shares
+        w.postMessage({ tipo: 'parar' });
+      });
+    },
+  };
+  w.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.tipo === 'estado') { ultimo = m.e; aoAtualizar(m.e); }
+    else if (m.tipo === 'gpu-falhou') gpuFalhou(m.erro);
+    else if (m.tipo === 'parado') { if (m.e) ultimo = m.e; if (aoParar) aoParar(); }
+    else if (m.tipo === 'sem-aninhado') { w.terminate(); reserva = clienteNaPagina(op); reserva.iniciar(); if (pausado) reserva.pausar(true); }
+  };
+  w.onerror = () => { if (!reserva) { reserva = clienteNaPagina(op); reserva.iniciar(); } };
+  return proxy;
+}
+
+async function iniciar() {
+  const m = modoAtual();
+  cliente = clienteNoWorker({ api: window.GRAO_API || location.origin, n: m.n, duty: m.duty, gpu: usarGpu });
   cliente.iniciar();
+  if (document.hidden && !continuarEscondida()) cliente.pausar(true);
   $('m-iniciar').textContent = t('■ Parar', '■ Stop');
   $('m-iniciar').classList.add('ligado');
 }
@@ -164,7 +203,20 @@ $('m-gpu').onchange = () => trocarGpu($('m-gpu').checked);
   } catch {}
 })();
 
-document.addEventListener('visibilitychange', () => { if (cliente) cliente.pausar(document.hidden); });
+// aba escondida ou janela minimizada: pausa, a não ser que a pessoa tenha pedido para continuar
+// (no celular a opção vem desligada: o sistema congela a página de qualquer jeito)
+const lerFundo = () => { try { return localStorage.getItem('grao-fundo'); } catch { return null; } };
+const salvarFundo = (v) => { try { localStorage.setItem('grao-fundo', v ? '1' : '0'); } catch {} };
+{
+  const pref = lerFundo();
+  $('m-fundo').checked = pref === null ? !ehCelular : pref === '1';
+}
+function continuarEscondida() { return $('m-fundo').checked; }
+$('m-fundo').onchange = () => {
+  salvarFundo(continuarEscondida());
+  if (cliente) cliente.pausar(document.hidden && !continuarEscondida());
+};
+document.addEventListener('visibilitychange', () => { if (cliente) cliente.pausar(document.hidden && !continuarEscondida()); });
 
 let limiteBlocos = 30;
 const pct = (v) => v.toLocaleString(LOCALE, { maximumFractionDigits: v < 10 ? 1 : 0 }) + '%';
