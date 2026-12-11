@@ -16,7 +16,7 @@ const escrever = (id, txt) => { const x = $(id); if (x) x.textContent = txt; };
 const dinheiro = (v) => (v == null || !isFinite(v) ? '—' : (EN ? 'US$ ' : 'R$ ') + v.toLocaleString(LOCALE, { maximumFractionDigits: v < 10 ? 2 : 0, minimumFractionDigits: v < 10 ? 2 : 0 }));
 
 function situacao(r) {
-  if (r.online) return el('span', { class: 'g-online' }, t('● minerando', '● mining'));
+  if (r.online) return el('span', { class: 'rk-minerando', title: t(`minerando agora (bloco #${inteiro(r.ultimoBloco)})`, `mining now (block #${inteiro(r.ultimoBloco)})`) }, el('i', { class: 'rk-pulso', 'aria-hidden': 'true' }), t('minerando', 'mining'));
   return el('span', { class: 'g-parado', title: t(`último bloco: #${inteiro(r.ultimoBloco)}`, `last block: #${inteiro(r.ultimoBloco)}`) },
     r.ultimaVez ? t('parou há ', 'stopped ') + haQuanto(r.ultimaVez) + t('', ' ago') : t('parado', 'stopped'));
 }
