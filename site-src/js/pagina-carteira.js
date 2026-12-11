@@ -1,6 +1,6 @@
 import { createPublicClient, custom, http, parseAbi, encodeFunctionData } from 'viem';
 import { $, pedir, estado, ehEndereco, formatarGrao, inteiro, exploradorTx, curto, t, LOCALE, EN, erroTxt } from './util.js';
-import { contaSalva, ehIdentidadeLocal, assinarVinculo, enderecoLocal } from './identidade.js';
+import { contaSalva, ehIdentidadeLocal, assinarVinculo, enderecoLocal, assinarSaqueAuto, estaTrancada } from './identidade.js';
 import { iniciarCarteiraNavegador, atualizarSaldo } from './carteira-navegador.js';
 
 // número grande com as casas decimais menores: 596.626<small>,8192</small>
@@ -83,6 +83,7 @@ async function consultar() {
       ? t(`O saque vai para a carteira deste navegador (${r.conta}). Se preferir receber na MetaMask, ligue a ela (acima).`, `Withdrawals go to this browser's wallet (${r.conta}). If you prefer to receive in MetaMask, link it (above).`)
       : t(`O saque vai para ${r.destino}.`, `Withdrawals go to ${r.destino}.`);
   await verSaqueGratis();
+  await verSaqueAuto().catch(() => {});
   if (carteira) await verSaque();
 }
 
@@ -124,6 +125,54 @@ $('c-sacar-gratis').onclick = async () => {
   } catch (e) {
     st.textContent = t('Saque sem taxa não realizado: ', 'Fee-free withdrawal failed: ') + erroTxt(e.message);
   } finally { b.disabled = false; }
+};
+
+// ---- saque automático (servidor/src/patrocinio.js): o servidor saca sozinho depois de cada registro
+async function verSaqueAuto() {
+  const caixa = $('c-auto-caixa');
+  $('c-auto').classList.add('oculto');
+  if (!atual || !atual.estado.contrato) return;
+  const [tx, s] = await Promise.all([pedir(`/api/taxas?conta=${atual.destino}`).catch(() => null), pedir(`/api/saque-auto/${atual.destino}`)]);
+  // ligado aparece sempre (para poder desligar); para ligar, a taxa grátis tem que estar ativa
+  if (!s.ativo || (!s.ligado && !(tx && tx.ativo))) return;
+  atual.auto = s;
+  caixa.checked = s.ligado;
+  $('c-auto-minimo').textContent = formatarGrao(s.minimo, 0);
+  $('c-auto').classList.remove('oculto');
+}
+
+// assina com a carteira deste navegador, se for ela que recebe; senão pela MetaMask (conta que recebe)
+async function assinarAuto(conta, ligar, quando) {
+  if (ehIdentidadeLocal(conta) && estaTrancada()) throw new Error(t('a carteira deste navegador está trancada: digite a senha na página Carteira', 'this browser\'s wallet is locked: type the password on the Wallet page'));
+  const local = await assinarSaqueAuto(conta, ligar, quando);
+  if (local) return local;
+  if (!window.ethereum) throw new Error(t(`só a carteira ${curto(conta)} pode mudar isso. Abra o site no navegador onde ela está, ou conecte a MetaMask com essa conta.`, `only wallet ${curto(conta)} can change this. Open the site in the browser that has it, or connect MetaMask with that account.`));
+  const contas = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  const c = contas.find((x) => x.toLowerCase() === conta.toLowerCase());
+  if (!c) throw new Error(t(`a MetaMask está na conta ${curto(contas[0] || '')}; troque para ${curto(conta)} e tente de novo.`, `MetaMask is on account ${curto(contas[0] || '')}; switch to ${curto(conta)} and try again.`));
+  const msg = `Grão: ${ligar ? 'ligar' : 'desligar'} o saque automático de ${conta.toLowerCase()} (pedido ${quando})`;
+  const hex = '0x' + Array.from(new TextEncoder().encode(msg), (b) => b.toString(16).padStart(2, '0')).join('');
+  return window.ethereum.request({ method: 'personal_sign', params: [hex, c] });
+}
+
+$('c-auto-caixa').onchange = async () => {
+  const caixa = $('c-auto-caixa');
+  const st = $('c-auto-status');
+  const ligar = caixa.checked;
+  caixa.disabled = true;
+  try {
+    st.textContent = t('Assine a mensagem…', 'Sign the message…');
+    const quando = Math.floor(Date.now() / 1000);
+    const assinatura = await assinarAuto(atual.destino, ligar, quando);
+    const r = await pedir('/api/saque-auto', { conta: atual.destino, ligar, quando, assinatura });
+    caixa.checked = r.ligado;
+    st.textContent = r.ligado
+      ? t(`Ligado! A partir do próximo registro, o GRAO de ${curto(atual.destino)} é sacado sozinho quando passar de ${formatarGrao(r.minimo, 0)}.`, `On! From the next registration, the GRAO of ${curto(atual.destino)} is withdrawn on its own once it passes ${formatarGrao(r.minimo, 0)}.`)
+      : t('Desligado. Os saques voltam a ser só quando você clicar.', 'Off. Withdrawals happen only when you click again.');
+  } catch (e) {
+    caixa.checked = !ligar;
+    st.textContent = e.code === 4001 ? t('Cancelado na carteira.', 'Cancelled in the wallet.') : t('Não deu certo: ', 'It did not work: ') + erroTxt(e.message);
+  } finally { caixa.disabled = false; }
 };
 
 $('c-consultar').onclick = () => consultar().catch((e) => alert(e.message));

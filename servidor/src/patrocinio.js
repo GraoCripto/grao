@@ -15,8 +15,8 @@
 import { createWalletClient, http, parseAbi, isAddress, verifyTypedData, verifyMessage, parseSignature, defineChain, nonceManager, formatUnits } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { config } from './config.js';
-import { db } from './db.js';
-import { prova, leitor } from './publicacao.js';
+import { db, lerEstado, gravarEstado } from './db.js';
+import { prova, leitor, ultimaEpoca } from './publicacao.js';
 import { mercado } from './mercado.js';
 
 const env = process.env;
@@ -30,6 +30,10 @@ const cfg = {
   ethBrlReserva: Number(env.TAXAS_ETH_BRL || 18000), // usado se o preço do ETH não estiver disponível
   avisoEth: Number(env.TAXAS_AVISO_ETH || 0.0005),
   prazoMaxS: 30 * 60, // um envio assinado vale no máximo 30 minutos
+  // saque automático: só a partir deste valor (em GRAO) e no máximo estes por conta por dia;
+  // conta separada dos saques manuais (tipo 'saque-auto'), que seguem com o limite deles
+  autoMinimo: BigInt(Math.floor(Number(env.TAXAS_SAQUE_AUTO_MIN || 10000))) * 10n ** 18n,
+  autoContaDia: Number(env.TAXAS_SAQUE_AUTO_CONTA_DIA || 12),
 };
 
 const abi = parseAbi([
@@ -97,9 +101,9 @@ async function tetoDiaWei() {
 
 async function conferirLimites(tipo, quem, ip, custoPrevisto) {
   const dia = hojeBrt();
-  const porConta = tipo === 'saque' ? cfg.saquesContaDia : cfg.enviosContaDia;
+  const porConta = tipo === 'saque' ? cfg.saquesContaDia : tipo === 'saque-auto' ? cfg.autoContaDia : cfg.enviosContaDia;
   if (qContaDia.get(dia, quem, tipo).n >= porConta) {
-    throw new Recusa(tipo === 'saque'
+    throw new Recusa(tipo !== 'envio'
       ? `limite de ${porConta} saques sem taxa por dia para esta conta; amanhã libera de novo`
       : `limite de ${porConta} envios sem taxa por dia para esta carteira; amanhã libera de novo`, 429);
   }
@@ -184,6 +188,10 @@ export async function situacaoTx(hash) {
 
 /** Saque sem taxa: manda sacar(conta, total, prova) pagando com a chave de taxas. */
 export async function sacarSemTaxa(quem, ip) {
+  return sacar(quem, ip, 'saque');
+}
+
+async function sacar(quem, ip, tipo, minimo = 0n) {
   if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
   if (!isAddress(quem || '', { strict: false })) throw new Recusa('endereço inválido');
   const q = quem.toLowerCase();
@@ -196,14 +204,15 @@ export async function sacarSemTaxa(quem, ip) {
     ]);
     if (vigor[3].toLowerCase() !== String(p.raiz).toLowerCase()) throw new Recusa('um registro novo está saindo agora no contrato; tente de novo em um minuto', 409);
     if (BigInt(p.total) <= ja) throw new Recusa('nada novo para sacar: o que estava liberado já foi sacado');
+    if (BigInt(p.total) - ja < minimo) throw new Recusa('abaixo do mínimo do saque automático');
     const args = [q, BigInt(p.total), p.prova];
     // simula antes: se a rede fosse recusar, não gasta taxa à toa
     const gas = await leitor.estimateContractGas({ ...c, functionName: 'sacar', args, account: conta });
     const previsto = await custoPrevisto(gas);
-    await conferirLimites('saque', q, ip, previsto);
+    await conferirLimites(tipo, q, ip, previsto);
     const hash = await escritor.writeContract({ ...c, functionName: 'sacar', args, gas: (gas * 13n) / 10n });
-    inserir.run(hojeBrt(), 'saque', q, null, (BigInt(p.total) - ja).toString(), ip || null, hash.toLowerCase(), previsto.toString(), 'enviada', null, Math.floor(Date.now() / 1000));
-    console.log(`taxa: saque sem taxa de ${q} (${formatUnits(BigInt(p.total) - ja, 18)} GRAO) ${hash}`);
+    inserir.run(hojeBrt(), tipo, q, null, (BigInt(p.total) - ja).toString(), ip || null, hash.toLowerCase(), previsto.toString(), 'enviada', null, Math.floor(Date.now() / 1000));
+    console.log(`taxa: ${tipo === 'saque' ? 'saque sem taxa' : 'saque automático'} de ${q} (${formatUnits(BigInt(p.total) - ja, 18)} GRAO) ${hash}`);
     acompanhar(hash);
     return { tx: hash, valor: (BigInt(p.total) - ja).toString() };
   });
@@ -278,4 +287,77 @@ export async function saldoNaRede(quem) {
   ]);
   // nonce: o número que a próxima autorização (permit) dessa carteira tem que usar
   return { conta: q, grao: grao.toString(), eth: eth.toString(), sacado: sacado.toString(), nonce: nonce.toString() };
+}
+
+// ------------------------------------------------------------ saque automático
+// Quem liga recebe o GRAO sozinho: quando um registro novo passa a valer, o servidor saca (pagando a
+// taxa) para cada conta ligada que tenha pelo menos cfg.autoMinimo disponível. O GRAO vai sempre para
+// a própria conta (regra do contrato). Ligar e desligar exige a assinatura dessa conta, com a hora do
+// pedido: vale por 10 minutos e precisa ser mais nova que a última aceita (não dá para repetir).
+db.exec(`CREATE TABLE IF NOT EXISTS saque_auto (
+  conta TEXT PRIMARY KEY,
+  ligado INTEGER NOT NULL,
+  quando INTEGER NOT NULL,    -- hora assinada no pedido (segundos)
+  assinatura TEXT NOT NULL,
+  mudou_em INTEGER NOT NULL
+)`);
+const qAuto = db.prepare('SELECT ligado, quando FROM saque_auto WHERE conta = ?');
+const gravarAuto = db.prepare(`INSERT INTO saque_auto (conta, ligado, quando, assinatura, mudou_em) VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(conta) DO UPDATE SET ligado = excluded.ligado, quando = excluded.quando, assinatura = excluded.assinatura, mudou_em = excluded.mudou_em`);
+const qLigados = db.prepare('SELECT conta FROM saque_auto WHERE ligado = 1 ORDER BY mudou_em');
+
+/** Mensagem que a conta assina para ligar ou desligar o saque automático. */
+export function mensagemSaqueAuto(conta, ligar, quando) {
+  return `Grão: ${ligar ? 'ligar' : 'desligar'} o saque automático de ${conta.toLowerCase()} (pedido ${quando})`;
+}
+
+export function situacaoSaqueAuto(quem) {
+  const q = isAddress(quem || '', { strict: false }) ? quem.toLowerCase() : null;
+  const r = q ? qAuto.get(q) : null;
+  return { ligado: Boolean(r?.ligado), minimo: cfg.autoMinimo.toString(), ativo: taxasAtivo };
+}
+
+export async function mudarSaqueAuto({ conta: quem, ligar, quando, assinatura }) {
+  if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
+  if (!isAddress(quem || '', { strict: false })) throw new Recusa('endereço inválido');
+  if (typeof ligar !== 'boolean') throw new Recusa('pedido inválido');
+  const q = quem.toLowerCase();
+  const qd = Number(quando);
+  const agora = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(qd) || Math.abs(agora - qd) > 600) throw new Recusa('a assinatura venceu; tente de novo');
+  if (!/^0x[0-9a-fA-F]{130}$/.test(assinatura || '')) throw new Recusa('assinatura inválida');
+  const antes = qAuto.get(q);
+  if (antes && qd <= antes.quando) throw new Recusa('pedido repetido ou antigo; tente de novo', 409);
+  const ok = await verifyMessage({ address: q, message: mensagemSaqueAuto(q, ligar, qd), signature: assinatura }).catch(() => false);
+  if (!ok) throw new Recusa('a assinatura não é dessa carteira', 403);
+  gravarAuto.run(q, ligar ? 1 : 0, qd, assinatura, agora);
+  console.log(`saque automático ${ligar ? 'ligado' : 'desligado'} para ${q}`);
+  return situacaoSaqueAuto(q);
+}
+
+let autoRodando = false;
+/** Chamado a cada 30 s: quando o registro em vigor muda, saca para as contas ligadas. */
+export async function rodarSaquesAuto() {
+  if (!taxasAtivo || autoRodando) return 0;
+  const e = ultimaEpoca();
+  if (!e) return 0;
+  const feito = Number(lerEstado('saque_auto_registro', '0'));
+  if (e.numero <= feito) return 0;
+  autoRodando = true;
+  let n = 0;
+  try {
+    for (const { conta: q } of qLigados.all()) {
+      if (ultimaEpoca()?.numero !== e.numero) return n; // saiu outro registro no meio: a próxima rodada cuida
+      try {
+        await sacar(q, null, 'saque-auto', cfg.autoMinimo);
+        n++;
+      } catch (err) {
+        if (err.status === 409) return n; // registro novo saindo na rede: tenta de novo na próxima rodada
+        if (!(err instanceof Recusa) || err.status === 429 || err.status === 503) console.log(`saque automático de ${q} não saiu: ${err.shortMessage || err.message}`);
+      }
+    }
+    gravarEstado('saque_auto_registro', String(e.numero));
+    if (n) console.log(`saque automático: ${n} saque(s) depois do registro ${e.numero}`);
+    return n;
+  } finally { autoRodando = false; }
 }

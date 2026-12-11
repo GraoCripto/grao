@@ -169,6 +169,13 @@ export async function assinarVinculo(conta, destino, ordem) {
   return i.signMessage({ message: `Grão: enviar o GRAO minerado por ${conta.toLowerCase()} para ${destino.toLowerCase()} (vínculo nº ${ordem})` });
 }
 
+/** Assina ligar/desligar o saque automático (só se a conta é a deste navegador). */
+export async function assinarSaqueAuto(conta, ligar, quando) {
+  const i = identidade();
+  if (!i || i.address.toLowerCase() !== conta.toLowerCase()) return null;
+  return i.signMessage({ message: `Grão: ${ligar ? 'ligar' : 'desligar'} o saque automático de ${conta.toLowerCase()} (pedido ${quando})` });
+}
+
 // ---- assinaturas do envio sem taxa (o servidor confere as duas e paga a taxa)
 const tiposPermit = { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] };
 export async function assinarEnvio({ contrato, chainId, pagador, para, valor, nonce, prazo }) {

@@ -16,7 +16,7 @@ import { acompanharLivro, resumoLivro } from './livro.js';
 import { mercado } from './mercado.js';
 import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
-import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, saldoNaRede } from './patrocinio.js';
+import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
 import { exportarFaltantes, lerRegistro } from './registros.js';
 import { recompensaDoBloco, emissaoAte } from '../../comum/curva.js';
 
@@ -405,6 +405,11 @@ const servidor = http.createServer(async (req, res) => {
       if (!ativo && !taxasAtivo) return responder(res, 503, { erro: 'sem acesso à rede' });
       return responder(res, 200, await saldoNaRede(m[1]));
     }
+    if (req.method === 'GET' && (m = p.match(/^\/api\/saque-auto\/(0x[0-9a-fA-F]{40})$/))) return responder(res, 200, situacaoSaqueAuto(m[1]));
+    if (req.method === 'POST' && p === '/api/saque-auto') {
+      try { return responder(res, 200, await mudarSaqueAuto(await lerCorpo(req))); }
+      catch (e) { return responder(res, e.status || 400, { erro: String(e.message || e).slice(0, 200) }); }
+    }
     if (req.method === 'POST' && (p === '/api/sacar-sem-taxa' || p === '/api/enviar-sem-taxa')) {
       try {
         const corpo = await lerCorpo(req);
@@ -530,6 +535,8 @@ async function rotinaPublicacao() {
   try { await publicarEpoca(); } catch (e) { console.error('erro ao publicar:', e.shortMessage || e.message); }
 }
 setInterval(rotinaPublicacao, 30_000);
+// saque automático: depois que um registro novo passa a valer (patrocinio.js)
+setInterval(() => rodarSaquesAuto().catch((e) => console.error('erro no saque automático:', e.shortMessage || e.message)), 30_000);
 setInterval(() => prepararDesafios().catch(() => {}), 2_000);
 prepararDesafios().catch(() => {});
 

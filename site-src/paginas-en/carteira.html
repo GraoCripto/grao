@@ -130,5 +130,9 @@ scripts: pagina-carteira
       <button class="botao secundario oculto" id="c-adicionar">Show GRAO in wallet</button>
     </div>
     <p id="c-saque-status" class="suave"></p>
+    <div class="oculto" id="c-auto" style="margin-top:12px">
+      <label class="opcao-gpu"><input type="checkbox" id="c-auto-caixa"> <span><strong>Withdraw automatically when it unlocks.</strong> Every time a registration becomes valid, Grão withdraws for you, fee-free, if at least <span id="c-auto-minimo">10,000</span> GRAO are available. To turn it on or off, the receiving wallet signs a message (it costs nothing and moves no GRAO). Automatic withdrawals do not count toward the manual withdrawal limit.</span></label>
+      <p id="c-auto-status" class="suave"></p>
+    </div>
   </div>
 </div>
