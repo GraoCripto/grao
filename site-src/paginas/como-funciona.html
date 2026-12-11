@@ -27,7 +27,7 @@ scripts: pagina-como-funciona
 <h2>De onde vem o GRAO do seu saldo</h2>
 <ol class="passos">
   <li><h3>Você minera</h3><p class="suave">As shares vão para o servidor de conferência, que confere cada uma e anota o seu esforço. Isso é grátis.</p></li>
-  <li><h3>Registro e confirmação</h3><p class="suave">De tempos em tempos (hoje, a cada 4 horas), o total acumulado de cada endereço é proposto ao contrato, num resumo chamado <em>raiz de Merkle</em>. O registro só passa a valer 500 blocos (8 horas e 20 minutos) depois: nesse tempo qualquer pessoa confere em <a href="/conferir">/conferir</a>, e um registro falso pode ser cancelado antes de liberar qualquer saque.</p></li>
+  <li><h3>Registro e confirmação</h3><p class="suave">De tempos em tempos (hoje, a cada 3 horas), o total acumulado de cada endereço é proposto ao contrato, num resumo chamado <em>raiz de Merkle</em>. O registro só passa a valer 500 blocos (8 horas e 20 minutos) depois: nesse tempo qualquer pessoa confere em <a href="/conferir">/conferir</a>, e um registro falso pode ser cancelado antes de liberar qualquer saque.</p></li>
   <li><h3>Você saca</h3><p class="suave">Quando quiser, você pede o saque pela sua carteira e o contrato confere a prova e manda o GRAO. Custa centavos de taxa da rede.</p></li>
 </ol>
 <div class="aviso"><strong>A trava que protege todo mundo:</strong> antes de aceitar um registro, o contrato confere duas coisas. Primeiro, que não existem mais blocos do que minutos passados desde o lançamento. Segundo, que o total distribuído não passa da curva. Nem o servidor, nem o criador, nem alguém que invada o servidor consegue criar GRAO além disso. O pior que o servidor pode fazer é dividir errado, e todas as divisões ficam públicas na <a href="/transparencia">transparência</a>.</div>
@@ -51,7 +51,7 @@ scripts: pagina-como-funciona
   <tr><th>Dificuldade mínima</th><td>16 bits zero. A dificuldade de cada endereço (<span class="mono">t</span>) é calculada pelo histórico dele, mirando umas 15 shares por minuto, e aparece em <span class="mono">/api/estado?conta=0x…</span></td></tr>
   <tr><th>Envio de shares</th><td>de 1 a 64 nonces por pedido; até 5.000 shares por endereço por minuto; até 120 pedidos por minuto por conexão (IP)</td></tr>
   <tr><th>Tolerância</th><td>shares do minuto que acabou ainda valem por <strong>10 segundos</strong> (para a internet lenta não fazer ninguém perder trabalho)</td></tr>
-  <tr><th>Registro no contrato</th><td>a cada 4 horas; cada registro vale 500 blocos (8h20) depois</td></tr>
+  <tr><th>Registro no contrato</th><td>a cada 3 horas; cada registro vale 500 blocos (8h20) depois</td></tr>
   <tr><th>Desafio do minuto</th><td><span class="mono">sha256(segredo | GRAO | minuto | hash do bloco da Base)</span>, com o último bloco da Base de até 12 segundos antes do minuto começar. Ninguém, nem o servidor, sabe o desafio antes de esse bloco existir. O resumo do segredo foi publicado antes: <span class="mono" data-compromisso style="overflow-wrap:anywhere">—</span>. O segredo vai ser revelado quando for trocado, e aí qualquer um refaz todos os desafios. A lista de cada minuto fica em <a href="/api/desafios">/api/desafios</a>.</td></tr>
   <tr><th>Contrato</th><td class="mono" data-contrato>—</td></tr>
 </tbody></table></div>

@@ -24,7 +24,7 @@ with no premine, no sale and no team allocation. Website: https://graocripto.com
   are also returned in `/api/estado` → `regras`.
 - **Emission:** total after block *n* = `10,000,000,000 × (1 − 2^(−n / 1,051,200))`. First block
   ≈ 6,594 GRAO, halving every 1,051,200 blocks (~2 years if every minute is mined), never above 10 billion.
-- **Registration:** every 4 hours (currently) the server proposes to the contract a Merkle root of all balances
+- **Registration:** every 3 hours (currently) the server proposes to the contract a Merkle root of all balances
   and the hash of the latest block. Each proposal waits **500 blocks (~8 h 20 min)** before it becomes
   valid; during that time a watcher (`vigia/`) compares it with the server and a guardian key
   (which can only cancel proposals and suspend the publisher) cancels a wrong one.

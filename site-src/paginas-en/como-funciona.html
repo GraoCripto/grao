@@ -27,7 +27,7 @@ scripts: pagina-como-funciona
 <h2>Where the GRAO in your balance comes from</h2>
 <ol class="passos">
   <li><h3>You mine</h3><p class="suave">Shares go to the verification server, which checks each one and records your effort. That is free.</p></li>
-  <li><h3>Registration and confirmation</h3><p class="suave">From time to time (currently every 4 hours), each address's accumulated total is proposed to the contract, in a summary called a <em>Merkle root</em>. The registration only becomes valid 500 blocks (8 hours and 20 minutes) later: during that time anyone can check it on <a href="/en/conferir">/conferir</a>, and a fake registration can be cancelled before it allows any withdrawal.</p></li>
+  <li><h3>Registration and confirmation</h3><p class="suave">From time to time (currently every 3 hours), each address's accumulated total is proposed to the contract, in a summary called a <em>Merkle root</em>. The registration only becomes valid 500 blocks (8 hours and 20 minutes) later: during that time anyone can check it on <a href="/en/conferir">/conferir</a>, and a fake registration can be cancelled before it allows any withdrawal.</p></li>
   <li><h3>You withdraw</h3><p class="suave">Whenever you want, you request the withdrawal with your wallet and the contract checks the proof and sends the GRAO. It costs a few cents of network fee.</p></li>
 </ol>
 <div class="aviso"><strong>The lock that protects everyone:</strong> before accepting a registration, the contract checks two things. First, that there are no more blocks than minutes since launch. Second, that the distributed total does not exceed the curve. Neither the server, nor the creator, nor someone who breaks into the server can create GRAO beyond that. The worst the server can do is split wrongly, and every split is public on the <a href="/en/transparencia">transparency</a> page.</div>
@@ -51,7 +51,7 @@ scripts: pagina-como-funciona
   <tr><th>Minimum difficulty</th><td>16 zero bits. Each address's difficulty (<span class="mono">t</span>) comes from its own history, aiming at about 15 shares per minute, and is shown at <span class="mono">/api/estado?conta=0x…</span></td></tr>
   <tr><th>Sending shares</th><td>1 to 64 nonces per request; up to 5,000 shares per address per minute; up to 120 requests per minute per connection (IP)</td></tr>
   <tr><th>Grace window</th><td>shares from the minute that just ended still count for <strong>10 seconds</strong> (so a slow connection does not lose work)</td></tr>
-  <tr><th>Registration in the contract</th><td>every 4 hours; each registration becomes valid 500 blocks (8h20) later</td></tr>
+  <tr><th>Registration in the contract</th><td>every 3 hours; each registration becomes valid 500 blocks (8h20) later</td></tr>
   <tr><th>Minute challenge</th><td><span class="mono">sha256(secret | GRAO | minute | Base block hash)</span>, using the last Base block from at least 12 seconds before the minute starts. Nobody, not even the server, knows the challenge before that block exists. A hash of the secret was published in advance: <span class="mono" data-compromisso style="overflow-wrap:anywhere">—</span>. The secret will be revealed when it is rotated, and then anyone can recompute every challenge. The per-minute list is at <a href="/api/desafios">/api/desafios</a>.</td></tr>
   <tr><th>Contract</th><td class="mono" data-contrato>—</td></tr>
 </tbody></table></div>
