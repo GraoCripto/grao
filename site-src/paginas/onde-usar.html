@@ -32,7 +32,7 @@ scripts:
     <li><strong>O código do pedido (<span class="mono">ref</span>)</strong> é o que você gerou para esse pedido, único e difícil de adivinhar (por exemplo, 32 bytes aleatórios). Nunca aceite o mesmo <span class="mono">ref</span> duas vezes.</li>
     <li><strong>O recebedor</strong> é o seu endereço. Qualquer pessoa pode emitir um <span class="mono">Pago</span> com o seu <span class="mono">ref</span> pagando outra pessoa: isso não é pagamento para você.</li>
     <li><strong>O valor</strong> é pelo menos o preço, e a divisão (quanto queima e quanto vai para os mineradores) é a que você combinou. Se você conta com receber um valor líquido, confira <span class="mono">paraRecebedor</span>.</li>
-    <li><strong>Confirmações:</strong> espere alguns blocos da rede Base antes de entregar. O servidor do Grão só mostra um pagamento depois de 5 blocos (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), mas o ideal é ler o evento direto da rede.</li>
+    <li><strong>Confirmações:</strong> espere alguns blocos da rede Base antes de entregar. O servidor do Grão só mostra um pagamento depois de 50 blocos, uns 10 segundos (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), mas o ideal é ler o evento direto da rede.</li>
   </ol>
   <p class="aviso"><strong>Nunca mande GRAO direto para o endereço do contrato</strong> (com uma transferência comum, fora da função de pagar). Esse GRAO não é de ninguém: fica parado no contrato para sempre e não volta, nem para quem mandou.</p>
 </div>

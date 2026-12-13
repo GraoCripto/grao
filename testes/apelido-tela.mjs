@@ -73,8 +73,8 @@ await p.screenshot({ path: '/s/apelido-depois.png', fullPage: true });
 await p.close();
 
 // 2. o nome aparece no ranking e no explorador
-p = await abrir('/transparencia');
-await p.waitForFunction((n) => [...document.querySelectorAll('#t-ranking .g-nome-texto')].some((x) => x.textContent === n), NOME, { timeout: 20_000 });
+p = await abrir('/ranking');
+await p.waitForFunction((n) => [...document.querySelectorAll('#r-lista .g-nome-texto')].some((x) => x.textContent === n), NOME, { timeout: 20_000 });
 caso('ranking mostra o nome no lugar do endereço', true);
 await p.close();
 p = await abrir('/blocos?bloco=' + process.env.MSG_BLOCO);

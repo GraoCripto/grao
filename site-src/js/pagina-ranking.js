@@ -4,10 +4,12 @@ import { haQuanto, MEDALHAS, medalhas } from './ranking-comum.js';
 const MAXIMO = 10_000_000_000;
 const CORES = ['#0b8457', '#3b82f6', '#e8a33a', '#8b5cf6', '#ef4444', '#14b8a6', '#f97316', '#ec4899'];
 const UM_DIA = 86400;
+const POR_PAGINA = 20;
 
 let dados = null; // { ranking, ap, e, saques, m, soma }
 let filtro = 'todos';
 let busca = '';
+let pagina = 1;
 
 const grao = (wei) => Number(BigInt(wei) / 10n ** 14n) / 1e4; // wei → número (4 casas)
 const pct = (v, casas = 1) => (v == null || !isFinite(v) ? '—' : v.toLocaleString(LOCALE, { maximumFractionDigits: casas, minimumFractionDigits: v > 0 && v < 10 ? Math.min(casas, 1) : 0 }) + '%');
@@ -91,7 +93,14 @@ function tabela(parte) {
     .filter(({ r }) => !q || r.conta.includes(q) || (dados.ap[r.conta] || '').toLowerCase().includes(q));
   escrever('r-contagem', t(`${inteiro(linhas.length)} de ${inteiro(ranking.length)} mineradores`, `${inteiro(linhas.length)} of ${inteiro(ranking.length)} miners`));
   const maior = ranking.length ? parte(ranking[0]) : 1;
-  $('r-lista').replaceChildren(...linhas.map(({ r, pos }) => el('tr', { class: r.online ? 'rk-online' : '' },
+  const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
+  pagina = Math.min(Math.max(1, pagina), paginas);
+  $('r-paginacao').hidden = paginas < 2;
+  escrever('r-pagina', t(`página ${inteiro(pagina)} de ${inteiro(paginas)}`, `page ${inteiro(pagina)} of ${inteiro(paginas)}`));
+  $('r-anterior').disabled = pagina <= 1;
+  $('r-proxima').disabled = pagina >= paginas;
+  const desta = linhas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  $('r-lista').replaceChildren(...desta.map(({ r, pos }) => el('tr', { class: r.online ? 'rk-online' : '' },
     el('td', { class: 'rk-pos' }, pos <= 3 ? ['🥇', '🥈', '🥉'][pos - 1] : String(pos)),
     el('td', { 'data-r': t('Minerador', 'Miner') }, el('div', { class: 'rk-quem' }, ...nome(r))),
     el('td', { 'data-r': t('Agora', 'Now') }, situacao(r)),
@@ -108,7 +117,7 @@ function tabela(parte) {
 let parteFn = null;
 async function atualizar() {
   const [ranking, ap, e, saques, m] = await Promise.all([
-    pedir('/api/ranking'), carregarApelidos(), estado(true),
+    pedir('/api/ranking?limite=5000'), carregarApelidos(), estado(true),
     pedir('/api/saques?limite=1').catch(() => null), pedir('/api/mercado').catch(() => null),
   ]);
   const soma = ranking.reduce((s, r) => s + BigInt(r.total), 0n);
@@ -121,11 +130,20 @@ async function atualizar() {
 for (const b of document.querySelectorAll('#r-filtro button')) {
   b.onclick = () => {
     filtro = b.dataset.f;
+    pagina = 1;
     for (const x of document.querySelectorAll('#r-filtro button')) x.setAttribute('aria-pressed', String(x === b));
     if (dados) tabela(parteFn);
   };
 }
-$('r-busca').oninput = (ev) => { busca = ev.target.value; if (dados) tabela(parteFn); };
+$('r-busca').oninput = (ev) => { busca = ev.target.value; pagina = 1; if (dados) tabela(parteFn); };
+for (const [id, passo] of [['r-anterior', -1], ['r-proxima', 1]]) {
+  $(id).onclick = () => {
+    if (!dados) return;
+    pagina += passo;
+    tabela(parteFn);
+    $('r-filtro').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+}
 $('r-legenda-medalhas').replaceChildren(...MEDALHAS.filter((m, i, a) => a.findIndex((x) => x.icone === m.icone) === i || !m.grupo)
   .map((m) => el('li', {}, `${m.icone} ${m.grupo === 'b' ? t('100, 1.000 e 10.000 blocos', '100, 1,000 and 10,000 blocks') : m.grupo === 'd' ? t('minerou em 7 e 30 dias diferentes', 'mined on 7 and 30 different days') : m.nome + ': ' + m.dica.toLowerCase()}`)));
 

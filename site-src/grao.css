@@ -329,12 +329,8 @@ input[type="text"]:focus, input[type="number"]:focus { outline: 2px solid var(--
 .av-etapa-ok { border-color: var(--verde); color: var(--verde); font-weight: 700; }
 .av-seta { color: var(--suave); }
 .av-espera { margin-bottom: 12px; }
-.av-registros { display: grid; gap: 12px; }
-.av-registro { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; }
-.av-registro-topo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .av-barra { height: 10px; border-radius: 999px; background: var(--borda); overflow: hidden; margin: 8px 0 6px; }
 .av-barra-cheia { height: 100%; background: var(--ouro); transition: width 1s linear; }
-.av-ok .av-barra-cheia { background: var(--verde); }
 @keyframes av-entra { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes av-pulsa { 0% { transform: scale(1); } 30% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @media (max-width: 640px) {
@@ -355,14 +351,25 @@ input[type="text"]:focus, input[type="number"]:focus { outline: 2px solid var(--
 .t-reg-grade { display: grid; gap: 20px; grid-template-columns: minmax(200px, 1fr) 2fr; }
 .t-reg-vigor { padding-right: 20px; border-right: 1px solid var(--borda); }
 .t-reg-info { margin: 6px 0 0; font-size: .92rem; line-height: 1.5; }
-.t-reg-info .suave, .t-prop .suave { font-size: .88rem; }
-.t-prop { margin-top: 8px; }
-.t-prop + .t-prop { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--borda); }
-.t-prop-topo { font-size: .95rem; }
-.t-prop-topo strong { font-size: 1.25rem; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.t-reg-info .suave { font-size: .88rem; }
+.t-reg-grade > * { min-width: 0; }
+.t-proximo { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borda); }
+.t-prox-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.t-prox-linha strong { font-size: 1.35rem; }
+.t-prox-linha span { font-weight: 600; white-space: nowrap; }
+.t-fila-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-size: .88rem; }
+.t-fila-tabela { width: 100%; margin-top: 6px; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.t-fila-tabela th, .t-fila-tabela td { padding: 7px 8px; white-space: nowrap; }
+.t-fila-tabela th:first-child, .t-fila-tabela td:first-child { padding-left: 0; font-weight: 600; }
+.t-fila-tabela th:last-child, .t-fila-tabela td:last-child { padding-right: 0; }
+.t-fila-tabela tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 860px) { .t-col-blocos { display: none; } }
+@media (max-width: 720px) { .t-reg-grade { grid-template-columns: 1fr; gap: 16px; } .t-reg-vigor { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--borda); } }
 @media (max-width: 640px) {
   .t-reg-grade { grid-template-columns: 1fr; gap: 16px; }
   .t-reg-vigor { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--borda); }
+  .t-dia { display: none; }
+  .t-fila-tabela th, .t-fila-tabela td { padding: 7px 3px; font-size: .82rem; }
 }
 
 /* transparência: números do GRAO (06/12/2026) */
@@ -842,3 +849,49 @@ body:has(.gm-barra) { padding-bottom: 72px; }
   .cv-item { grid-template-columns: 1fr; }
   .cv-item strong { white-space: normal; }
 }
+
+/* listas: "ver mais", linhas que viram duas no celular e cartões de número em duas colunas (13/12/2026) */
+.ver-mais { text-align: center; margin: 12px 0 0; }
+.tabela-linhas td, .tabela-linhas th, .lv-tabela td:last-child { white-space: nowrap; }
+.tabela-linhas .mono, .lv-tabela td:last-child .mono { word-break: normal; }
+.av-fila { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borda); }
+#r-filtro { scroll-margin-top: 80px; }
+@media (max-width: 640px) {
+  .t-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .t-resumo .cartao { padding: 14px; }
+  .t-resumo .numero { font-size: 1.3rem; overflow-wrap: anywhere; }
+  .t-resumo > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .tabela-linhas thead { display: none; }
+  .tabela-linhas, .tabela-linhas tbody { display: block; }
+  .tabela-linhas tr { display: grid; gap: 3px 12px; padding: 10px 2px; border-bottom: 1px solid var(--borda); }
+  .tabela-linhas td { border: 0; padding: 0; min-width: 0; }
+  .tabela-linhas td[colspan] { grid-column: 1 / -1; white-space: normal; }
+  .tabela-saques tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "quem valor" "quando tx"; }
+  .tabela-saques .so-largo { display: none; }
+  .sq-quem { grid-area: quem; overflow: hidden; text-overflow: ellipsis; }
+  .sq-valor { grid-area: valor; font-weight: 700; }
+  .sq-quando { grid-area: quando; color: var(--suave); }
+  .sq-tx { grid-area: tx; text-align: right; }
+  .tabela-registros tr { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num blocos total" "quando quando tx"; }
+  .reg-num { grid-area: num; font-weight: 700; }
+  .reg-blocos { grid-area: blocos; color: var(--suave); }
+  .tabela-linhas td.reg-blocos { text-align: left; }
+  .reg-blocos::after { content: " " attr(data-r); }
+  .reg-total { grid-area: total; font-weight: 700; }
+  .reg-total::after { content: " GRAO"; }
+  .reg-quando { grid-area: quando; color: var(--suave); }
+  .reg-tx { grid-area: tx; text-align: right; }
+  .reg-raiz, .reg-lista { display: none; }
+  .sq-quando, .sq-tx, .reg-quando, .reg-tx { font-size: .85rem; }
+}
+@media (max-width: 860px) {
+  .tabela-explorador .so-largo, .tabela-saques .so-largo, .rk-tabela .rk-menos { display: none; }
+}
+@media (max-width: 640px) {
+  .tabela-explorador td, .tabela-explorador th { padding: 8px 4px; font-size: .84rem; }
+  .tabela-explorador .selo-situacao { padding: 2px 6px; font-size: .78rem; }
+}
+@media (max-width: 380px) { .tabela-explorador td, .tabela-explorador th { padding: 8px 2px; font-size: .81rem; } }
+@media (max-width: 420px) { .av-fila .t-fila-tabela th:nth-child(4), .av-fila .t-fila-tabela td:nth-child(4) { display: none; } }
+/* o atributo hidden vale mesmo em botões e grupos, que têm display próprio */
+[hidden] { display: none !important; }

@@ -22,7 +22,10 @@ export const config = {
   chavePublicador: env.CHAVE_PUBLICADOR || '',
   chainId: Number(env.CHAIN_ID || 8453),
   publicarACadaMin: Number(env.PUBLICAR_A_CADA_MIN || 1440),
-  confirmacoes: Number(env.CONFIRMACOES || 3), // blocos da rede até o registro contar como feito
+  // blocos da rede até o registro contar como feito: na Base sai um bloco a cada 0,2 s, então 30 = 6 s
+  confirmacoes: Number(env.CONFIRMACOES || (Number(env.CHAIN_ID || 8453) === 8453 ? 30 : 3)),
+  // blocos que a leitura de eventos deixa de fora no fim: na Base sai um bloco a cada 0,2 s, então 50 = 10 s
+  folgaEventos: Number(env.FOLGA_EVENTOS || (Number(env.CHAIN_ID || 8453) === 8453 ? 50 : 5)),
   reciboTimeoutS: Number(env.RECIBO_TIMEOUT_S || 300), // depois disso a publicação fica pendente
   esperaPendenteS: Number(env.ESPERA_PENDENTE_S || 900), // pendente sem sinal na rede por tanto tempo é descartada
   desdeBloco: BigInt(env.DESDE_BLOCO || 0), // bloco da rede onde o contrato nasceu (para ler eventos)

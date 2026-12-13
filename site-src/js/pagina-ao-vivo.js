@@ -2,6 +2,7 @@
 // 0x000…000, não manda nada), divisão do último bloco e corrente dos blocos (reais), registros no
 // contrato até o saque (reais).
 import { $, pedir, estado, formatarGrao, inteiro, taxa, el, curto, exploradorTx, t, LOCALE, link , carregarApelidos, nomeOuEndereco } from './util.js';
+import { desenharRegistros } from './registros-card.js';
 import { criarHasher, hexParaBytes, zerosIniciais } from '../../comum/hasher.js';
 
 const T_DEMO = 20; // bits zero de uma share na demonstração (5 zeros em hexadecimal)
@@ -21,12 +22,6 @@ const diaHora = (unix) => {
   const amanha = new Date(hoje.getTime() + 86400000).toDateString() === d.toDateString();
   return (mesmoDia ? t('hoje', 'today') : amanha ? t('amanhã', 'tomorrow') : d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' })) + t(' às ', ' at ') + hhmm(unix);
 };
-function falta(seg) {
-  if (seg <= 0) return t('agora', 'now');
-  const h = Math.floor(seg / 3600), m = Math.ceil((seg % 3600) / 60);
-  if (h === 0) return `${m} min`;
-  return m === 60 ? `${h + 1} h` : `${h} h ${m} min`;
-}
 const pct = (f) => (f * 100).toLocaleString(LOCALE, { maximumFractionDigits: f < 0.1 ? 1 : 0 }) + '%';
 
 // ------------------------------------------------------------------ 1. desafio e relógio
@@ -209,35 +204,20 @@ async function blocos(animar) {
 
 async function registros() {
   const eps = (await pedir('/api/epocas')).sort((a, b) => b.numero - a.numero);
-  const agora = Date.now() / 1000;
   const registrados = eps.length ? Math.max(...eps.map((x) => x.blocos)) : 0;
   const esperando = Math.max(0, (e?.blocos || 0) - registrados);
   $('av-espera-blocos').textContent = inteiro(esperando);
   if (!eps.length) {
     $('av-espera-quando').textContent = t('O primeiro registro sai logo depois do primeiro bloco.', 'The first registration comes right after the first block.');
   } else {
-    const prox = Math.max(...eps.map((x) => x.criada_em)) + (e?.registroACadaMin || 720) * 60;
+    // sai um registro por janela do relógio (servidor/src/horario.js): o próximo é na virada da janela
+    const cada = (e?.registroACadaMin || 720) * 60;
+    const prox = (Math.floor(Math.max(...eps.map((x) => x.criada_em)) / cada) + 1) * cada;
     $('av-espera-quando').textContent = esperando
       ? t(`entram no próximo registro, por volta de ${diaHora(prox)}`, `go into the next registration, around ${diaHora(prox)}`)
       : t(`o próximo registro sai por volta de ${diaHora(prox)}`, `the next registration comes around ${diaHora(prox)}`);
   }
-  const itens = eps.slice(0, 6).map((r) => {
-    const total = r.valida_em - r.criada_em;
-    const frac = Math.min(1, Math.max(0, (agora - r.criada_em) / total));
-    const valeu = r.valeu === 1 || r.valeu === true || agora >= r.valida_em;
-    const url = exploradorTx(chainId, r.tx);
-    return el('div', { class: 'av-registro' + (valeu ? ' av-ok' : '') },
-      el('div', { class: 'av-registro-topo' },
-        el('strong', {}, t('Registro #', 'Registration #') + r.numero),
-        el('span', { class: 'rotulo' }, t(`blocos até #${inteiro(r.blocos)} · ${formatarGrao(r.distribuido, 2)} GRAO no total`, `blocks up to #${inteiro(r.blocos)} · ${formatarGrao(r.distribuido, 2)} GRAO in total`)),
-        url ? el('a', { href: url, rel: 'noopener', class: 'rotulo' }, t('ver no contrato', 'view in contract')) : ''),
-      el('div', { class: 'av-barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(frac * 100)) },
-        el('div', { class: 'av-barra-cheia', style: `width:${(frac * 100).toFixed(1)}%` })),
-      el('div', { class: 'rotulo' }, valeu
-        ? t(`✓ disponível para saque desde ${diaHora(r.valida_em)}`, `✓ available to withdraw since ${diaHora(r.valida_em)}`)
-        : t(`registrado ${diaHora(r.criada_em)} · libera ${diaHora(r.valida_em)} (faltam ${falta(r.valida_em - agora)})`, `registered ${diaHora(r.criada_em)} · unlocks ${diaHora(r.valida_em)} (${falta(r.valida_em - agora)} left)`)));
-  });
-  $('av-registros').replaceChildren(...itens);
+  desenharRegistros(e);
 }
 
 // ------------------------------------------------------------------ começo

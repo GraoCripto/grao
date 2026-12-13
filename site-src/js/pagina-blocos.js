@@ -26,8 +26,11 @@ const marcaCriador = (c) => (c && c === criador ? el('span', { class: 'pilula-cr
 function celulaRegistro(b) {
   if (!b.epoca) return el('span', { class: 'selo-situacao' }, t('aguardando', 'waiting'));
   const url = exploradorTx(chainId, b.epoca.tx);
-  const selo = el('span', { class: 'selo-situacao ok' }, b.epoca.valeu === false ? t(`registro #${b.epoca.numero} (vale em ${dataHora(b.epoca.validaEm)})`, `registration #${b.epoca.numero} (valid at ${dataHora(b.epoca.validaEm)})`) : t('registro #', 'registration #') + b.epoca.numero);
-  return url ? el('a', { href: url, rel: 'noopener', title: t('Ver a publicação na blockchain', 'View the publication on the blockchain'), onclick: (ev) => ev.stopPropagation() }, selo) : selo;
+  const vale = b.epoca.valeu !== false;
+  const dica = vale ? t('Registro valendo: o GRAO deste bloco já pode ser sacado', 'Registration valid: the GRAO of this block can be withdrawn')
+    : t(`Esperando os 500 blocos: vale em ${dataHora(b.epoca.validaEm)}`, `Waiting for the 500 blocks: valid at ${dataHora(b.epoca.validaEm)}`);
+  const selo = el('span', { class: 'selo-situacao' + (vale ? ' ok' : ''), title: dica }, (vale ? '✓ ' : '⏳ ') + t('registro #', 'reg. #') + b.epoca.numero);
+  return url ? el('a', { href: url, rel: 'noopener', onclick: (ev) => ev.stopPropagation() }, selo) : selo;
 }
 
 async function topo() {

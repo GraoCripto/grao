@@ -1,5 +1,5 @@
-import { $, pedir, estado, formatarGrao, inteiro, taxa, hora, el, exploradorTx, curto, ehEndereco, t, LOCALE, link, carregarApelidos, nomeOuEndereco } from './util.js';
-import { haQuanto, MEDALHAS, medalhas } from './ranking-comum.js';
+import { $, pedir, estado, formatarGrao, inteiro, taxa, hora, el, exploradorTx, curto, ehEndereco, t, LOCALE } from './util.js';
+import { desenharRegistros } from './registros-card.js';
 
 let criador = null;
 
@@ -11,41 +11,14 @@ async function atualizar() {
   $('t-taxa').textContent = taxa(e.hashrateAgora);
   $('t-criador').textContent = e.criador || t('não informado', 'not given');
   $('t-agora').textContent = e.mineradoresAgora ? t(`${inteiro(e.mineradoresAgora)} minerando agora`, `${inteiro(e.mineradoresAgora)} mining now`) : t('ninguém minerando agora', 'nobody mining right now');
-  const dataHora = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  if (e.epoca) {
-    $('t-epoca').textContent = '#' + e.epoca.numero;
-    const url = exploradorTx(e.chainId, e.epoca.tx);
-    $('t-epoca-info').replaceChildren(
-      el('div', {}, `${inteiro(e.epoca.blocos)} ${e.epoca.blocos === 1 ? t('bloco', 'block') : t('blocos', 'blocks')} · ${formatarGrao(e.epoca.distribuido, 0)} GRAO`),
-      el('div', { class: 'suave' }, t('valendo desde ', 'valid since ') + dataHora(e.epoca.validaEm), ...(url ? [' · ', el('a', { href: url, rel: 'noopener' }, t('ver transação', 'view transaction'))] : [])),
-    );
-  } else {
-    $('t-epoca').textContent = t('nenhum', 'none');
-    $('t-epoca-info').replaceChildren(el('div', { class: 'suave' }, t('Ainda não há registro valendo.', 'No registration is valid yet.')));
-  }
-  // a fila: registros propostos que ainda esperam os 500 blocos de confirmação
-  const fila = e.propostas || (e.proposta ? [e.proposta] : []);
-  const agora = Date.now() / 1000;
-  $('t-fila').replaceChildren(...(fila.length ? fila.map((p) => {
-    const total = Math.max(1, p.validaEm - (p.criadaEm || p.validaEm - 30000));
-    const feito = Math.min(1, Math.max(0, (agora - (p.validaEm - total)) / total));
-    const falta = Math.max(0, p.validaEm - agora);
-    const urlP = exploradorTx(e.chainId, p.tx);
-    return el('div', { class: 't-prop' },
-      el('div', { class: 't-prop-topo' }, el('strong', {}, '#' + p.numero), ` ${inteiro(p.blocos)} ${t('blocos', 'blocks')} · ${formatarGrao(p.distribuido, 0)} GRAO`),
-      el('div', { class: 'av-barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(feito * 100)), 'aria-label': t(`Espera do registro ${p.numero}`, `Waiting period of registration ${p.numero}`) },
-        el('div', { class: 'av-barra-cheia', style: `width:${(feito * 100).toFixed(1)}%` })),
-      el('div', { class: 'suave' }, t('vale em ', 'valid at ') + dataHora(p.validaEm), falta > 0 ? t(` (faltam ${Math.floor(falta / 3600)} h ${Math.floor((falta % 3600) / 60)} min)`, ` (${Math.floor(falta / 3600)} h ${Math.floor((falta % 3600) / 60)} min left)`) : '',
-        ...(urlP ? [' · ', el('a', { href: urlP, rel: 'noopener' }, t('ver proposta', 'view proposal'))] : []), ' · ', el('a', { href: link('/conferir') }, t('conferir', 'verify'))),
-    );
-  }) : [el('p', { class: 't-reg-info suave' }, t('Nenhum registro esperando agora.', 'No registration waiting right now.'))]));
+  desenharRegistros(e);
 
-  const blocos = await pedir('/api/blocos?limite=20');
+  const blocos = await pedir('/api/blocos?limite=10');
   $('t-blocos-lista').replaceChildren(...blocos.map((b) => el('tr', {},
     el('td', {}, '#' + inteiro(b.numero)),
     el('td', {}, hora(e.inicio + (b.minuto + 1) * 60)),
-    el('td', { class: 'dir' }, formatarGrao(b.recompensa, 2) + ' GRAO'),
-    el('td', { class: 'dir' }, inteiro(b.mineradores)),
+    el('td', { class: 'dir' }, formatarGrao(b.recompensa, 2)),
+    el('td', { class: 'dir so-largo' }, inteiro(b.mineradores)),
     el('td', { class: 'dir' }, el('button', { class: 'botao secundario', style: 'padding:4px 10px', onclick: () => detalhe(b) }, t('quem minerou', 'who mined'))),
   )));
   if (!blocos.length) $('t-blocos-lista').replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'suave' }, t('Nenhum bloco ainda.', 'No blocks yet.'))));
@@ -80,42 +53,53 @@ async function atualizar() {
     }
   }
 
-  const registros = await pedir('/api/epocas?limite=50');
-  $('t-registros').replaceChildren(...registros.map((r) => {
-    const url = exploradorTx(e.chainId, r.tx);
-    return el('tr', {},
-      el('td', {}, '#' + r.numero),
-      el('td', {}, new Date(r.criada_em * 1000).toLocaleString(LOCALE)),
-      el('td', { class: 'dir' }, inteiro(r.blocos)),
-      el('td', { class: 'dir' }, formatarGrao(r.distribuido, 0)),
-      el('td', { class: 'mono', title: r.raiz }, curto(r.raiz)),
-      el('td', {}, el('a', { href: `/api/registros/${r.numero}.json` }, 'json')),
-      el('td', {}, url ? el('a', { href: url, rel: 'noopener' }, curto(r.tx)) : curto(r.tx)),
-    );
-  }));
-  if (!registros.length) $('t-registros').replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'suave' }, t('Nenhum registro ainda.', 'No registrations yet.'))));
-
-  const [ranking, ap] = await Promise.all([pedir('/api/ranking'), carregarApelidos()]);
-  const situacao = (r) => {
-    if (r.online) return el('span', { class: 'g-online', title: t(`minerando agora (bloco #${inteiro(r.ultimoBloco)})`, `mining now (block #${inteiro(r.ultimoBloco)})`) }, t('● online', '● online'));
-    const quando = r.ultimaVez ? new Date(r.ultimaVez * 1000).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    return el('span', { class: 'g-parado', title: t(`último bloco: #${inteiro(r.ultimoBloco)}${quando ? ' · ' + quando : ''}`, `last block: #${inteiro(r.ultimoBloco)}${quando ? ' · ' + quando : ''}`) },
-      r.ultimaVez ? t('parou há ', 'stopped ') + haQuanto(r.ultimaVez) + t('', ' ago') : t('parou', 'stopped'),
-      el('span', { class: 'g-parado-bloco' }, t(` · bloco #${inteiro(r.ultimoBloco)}`, ` · block #${inteiro(r.ultimoBloco)}`)));
-  };
-  $('t-ranking').replaceChildren(...ranking.map((r, i) => el('tr', {},
-    el('td', {}, String(i + 1)),
-    el('td', {}, nomeOuEndereco(r.conta, ap), r.conta === criador ? el('strong', {}, t(' · criador', ' · creator')) : ''),
-    el('td', {}, situacao(r)),
-    el('td', {}, el('span', { class: 'medalhas' }, ...medalhas(r).map((m) => el('span', { class: 'medalha', title: m.dica }, m.icone + ' ' + m.nome)))),
-    el('td', { class: 'dir' }, inteiro(r.blocos)),
-    el('td', { class: 'dir' }, formatarGrao(r.total, 2) + ' GRAO'),
-    el('td', { class: 'dir' }, totalDividido > 0n ? (Number((BigInt(r.total) * 1000000n) / totalDividido) / 10000).toLocaleString(LOCALE, { maximumFractionDigits: 2 }) + '%' : '—'),
-  )));
-  if (!ranking.length) $('t-ranking').replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'suave' }, t('Ninguém minerou ainda.', 'Nobody has mined yet.'))));
+  await registrosNovos();
 
   historia().catch(() => {});
 }
+
+// registros no contrato: os 10 últimos; "ver mais antigos" busca de 20 em 20
+let registros = [];
+let chainId = null;
+
+function linhaRegistro(r) {
+  const url = exploradorTx(chainId, r.tx);
+  return el('tr', {},
+    el('td', { class: 'reg-num' }, '#' + r.numero),
+    el('td', { class: 'reg-quando' }, new Date(r.criada_em * 1000).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })),
+    el('td', { class: 'dir reg-blocos', 'data-r': t('blocos', 'blocks') }, inteiro(r.blocos)),
+    el('td', { class: 'dir reg-total' }, formatarGrao(r.distribuido, 0)),
+    el('td', { class: 'mono reg-raiz', title: r.raiz }, curto(r.raiz)),
+    el('td', { class: 'reg-lista' }, el('a', { href: `/api/registros/${r.numero}.json` }, 'json')),
+    el('td', { class: 'reg-tx' }, url ? el('a', { href: url, rel: 'noopener', class: 'mono' }, curto(r.tx)) : curto(r.tx)));
+}
+
+function mostrarRegistros() {
+  $('t-registros').replaceChildren(...(registros.length ? registros.map(linhaRegistro)
+    : [el('tr', {}, el('td', { colspan: '7', class: 'suave' }, t('Nenhum registro ainda.', 'No registrations yet.')))]));
+  $('t-registros-mais').hidden = !registros.length || registros[registros.length - 1].numero <= 1;
+}
+
+async function registrosNovos() {
+  chainId = (await estado()).chainId;
+  const novos = await pedir('/api/epocas?limite=10');
+  // junta os novos aos que a pessoa já abriu, sem repetir
+  const menor = novos.length ? novos[novos.length - 1].numero : 0;
+  registros = [...novos, ...registros.filter((r) => r.numero < menor)];
+  mostrarRegistros();
+}
+
+$('t-registros-mais').onclick = async () => {
+  const b = $('t-registros-mais');
+  b.disabled = true;
+  try {
+    const antes = registros[registros.length - 1].numero;
+    const velhos = await pedir('/api/epocas?limite=20&antes=' + antes);
+    const tem = new Set(registros.map((r) => r.numero));
+    registros = [...registros, ...velhos.filter((r) => !tem.has(r.numero))].sort((x, y) => y.numero - x.numero);
+    mostrarRegistros();
+  } catch { /* o botão continua lá para tentar de novo */ } finally { b.disabled = false; }
+};
 
 async function detalhe(b) {
   const d = await pedir(`/api/bloco/${b.numero}`);
@@ -151,9 +135,6 @@ $('t-prova-ver').onclick = async () => {
 };
 
 const quando = (p) => t(p.quando, p.quando.startsWith('daqui') ? 'in 1,440 blocks (one day of mining every minute)' : 'at the end of the current halving period');
-
-$('h-legenda').replaceChildren(...MEDALHAS.filter((m, i, a) => a.findIndex((x) => x.icone === m.icone) === i || !m.grupo)
-  .map((m) => el('li', {}, `${m.icone} ${m.grupo === 'b' ? t('100, 1.000 e 10.000 blocos', '100, 1,000 and 10,000 blocks') : m.grupo === 'd' ? t('minerou em 7 e 30 dias diferentes', 'mined on 7 and 30 different days') : m.nome + ': ' + m.dica.toLowerCase()}`)));
 
 // ---------- história: gráfico por dia e marcos ----------
 const MARCOS = {
@@ -225,7 +206,7 @@ function desenhar() {
     r.append(svg('title', {}, `${diaCurto(d.inicio)}: ${valorTxt(d, medida)}`));
     g.append(r);
     if (dias.length <= Math.floor(L / 45)) g.append(svg('text', { class: 'h-valor', x: x + w / 2, y: y - 6, 'text-anchor': 'middle' }, valorTxt(d, medida)));
-    if (i % cada === 0 || i === dias.length - 1) g.append(svg('text', { x: x + w / 2, y: A - base + 18, 'text-anchor': 'middle' }, diaCurto(d.inicio)));
+    if ((dias.length - 1 - i) % cada === 0) g.append(svg('text', { x: x + w / 2, y: A - base + 18, 'text-anchor': 'middle' }, diaCurto(d.inicio)));
   });
   caixa.replaceChildren(g);
   const total = hist.dias.length;

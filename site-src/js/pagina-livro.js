@@ -55,7 +55,7 @@ function linha(m) {
 }
 
 function consulta(antes) {
-  const q = new URLSearchParams({ limite: '100' });
+  const q = new URLSearchParams({ limite: antes ? '50' : '20' });
   if (filtro.tipo) q.set('tipo', filtro.tipo);
   if (filtro.conta) q.set('conta', filtro.conta);
   if (antes) q.set('antes', String(antes));

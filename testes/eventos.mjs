@@ -1,0 +1,23 @@
+// Leitura de eventos quando a RPC pública responde por um servidor atrasado. Sem rede: RPC de mentira local.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createPublicClient, http as transporte } from '../servidor/node_modules/viem/_esm/index.js';
+process.env.SEGREDO = 'x'; process.env.INICIO = '1';
+const { lerEventos, motivo, servidorAtrasado, FOLGA } = await import('../servidor/src/eventos.js');
+let respostas = [], pedidos = 0;
+const s = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => { pedidos++; const { id } = JSON.parse(b); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ jsonrpc: '2.0', id, ...respostas.shift() })); }); });
+await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+const leitor = createPublicClient({ transport: transporte(`http://127.0.0.1:${s.address().port}`, { retryCount: 0 }) });
+const ATRASADO = { error: { code: -32602, message: 'block range extends beyond current head block: requested 10, head 9' } };
+const INVERTIDO = { error: { code: -32602, message: 'invalid block range params' } };
+const ler = async (lista) => { respostas = [...lista]; pedidos = 0; return lerEventos(leitor, { address: '0x' + '11'.repeat(20), fromBlock: 1n, toBlock: 10n }, { espera: 5 }); };
+let ok = 0; const caso = (n, c) => { assert.ok(c, n); console.log('ok  ', n); ok++; };
+caso('resposta normal: uma consulta só', (await ler([{ result: [] }])).length === 0 && pedidos === 1);
+caso('servidor atrasado uma vez: tenta de novo e lê', (await ler([ATRASADO, { result: [] }])).length === 0 && pedidos === 2);
+let e = await ler([ATRASADO, ATRASADO, ATRASADO]).catch((x) => x);
+caso('sempre atrasado: desiste depois de 3, sem fingir que leu', e instanceof Error && pedidos === 3 && servidorAtrasado(e));
+caso('o registro mostra o motivo da RPC', /beyond current head/.test(motivo(e)));
+e = await ler([INVERTIDO, { result: [] }]).catch((x) => x);
+caso('outro erro sobe na hora, sem repetir', e instanceof Error && pedidos === 1 && /invalid block range/.test(motivo(e)));
+caso('folga na Base: 50 blocos (10 s)', FOLGA === 50n);
+console.log(`\n${ok} casos ok (leitura de eventos)`); s.close();

@@ -33,7 +33,7 @@ const cfg = {
   // saque automático: só a partir deste valor (em GRAO) e no máximo estes por conta por dia;
   // conta separada dos saques manuais (tipo 'saque-auto'), que seguem com o limite deles
   autoMinimo: BigInt(Math.floor(Number(env.TAXAS_SAQUE_AUTO_MIN || 10000))) * 10n ** 18n,
-  autoContaDia: Number(env.TAXAS_SAQUE_AUTO_CONTA_DIA || 12),
+  autoContaDia: Number(env.TAXAS_SAQUE_AUTO_CONTA_DIA || 26),
 };
 
 const abi = parseAbi([

@@ -1,11 +1,12 @@
 // Acompanha os pagamentos com GRAO (evento Pago) e guarda no banco.
 //
 // Por que não consultar a blockchain na hora: as RPCs públicas da Base só deixam buscar eventos
-// num intervalo de 200 blocos (uns 7 minutos). Então o servidor anda pela blockchain em pedaços
+// num intervalo de 200 blocos (uns 40 segundos). Então o servidor anda pela blockchain em pedaços
 // de até 200 blocos, desde o bloco em que o contrato foi publicado, e a consulta de um pedido
 // (/api/pagamento/<ref>) vira uma busca local, instantânea.
 import { parseAbiItem, createPublicClient, http } from 'viem';
 import { config } from './config.js';
+import { FOLGA, lerEventos } from './eventos.js';
 import { db, lerEstado, gravarEstado } from './db.js';
 import { leitor as leitorPadrao } from './publicacao.js';
 
@@ -16,7 +17,6 @@ const leitor = config.rpcEventos && config.rpcEventos !== config.rpc
 const EVENTO = parseAbiItem('event Pago(address indexed pagador, address indexed recebedor, bytes32 indexed ref, uint256 valor, uint256 paraRecebedor, uint256 queimado, uint256 paraMineradores)');
 const PEDACO = 200n; // blocos por consulta (limite das RPCs públicas: intervalo de 200)
 const PEDACOS_POR_VEZ = 30; // para não martelar a RPC quando estiver atrasado
-const CONFIRMACOES = 5n; // não lê os últimos blocos, que ainda podem mudar (auditoria M7: era 2)
 const CHAVE = 'pagamentos_lidos_ate';
 
 db.exec(`
@@ -56,11 +56,11 @@ export async function acompanharPagamentos() {
   lendo = true;
   let novos = 0;
   try {
-    const topo = (await leitor.getBlockNumber()) - CONFIRMACOES;
+    const topo = (await leitor.getBlockNumber()) - FOLGA;
     let de = BigInt(lerEstado(CHAVE, String(BigInt(config.desdeBloco || 0) - 1n))) + 1n;
     for (let i = 0; i < PEDACOS_POR_VEZ && de <= topo; i++) {
       const ate = de + PEDACO - 1n < topo ? de + PEDACO - 1n : topo;
-      const logs = await leitor.getLogs({ address: config.contrato, event: EVENTO, fromBlock: de, toBlock: ate });
+      const logs = await lerEventos(leitor, { address: config.contrato, event: EVENTO, fromBlock: de, toBlock: ate });
       gravarPedaco(logs, ate);
       novos += logs.length;
       de = ate + 1n;

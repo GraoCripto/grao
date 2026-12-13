@@ -73,7 +73,7 @@ scripts: pagina-ao-vivo
   <div class="av-num">4</div>
   <div class="av-corpo">
     <h2 id="av-t4">O caminho até o saque</h2>
-    <p>Os blocos se acumulam no servidor. De tempos em tempos (hoje, a cada 2 horas) o total de todo mundo é registrado no contrato. Cada registro espera <strong>500 blocos</strong> (8 horas e 20 minutos) antes de valer. Nesse tempo, um registro falso pode ser cancelado. Depois disso, o GRAO fica disponível para saque.</p>
+    <p>Os blocos se acumulam no servidor. De tempos em tempos (hoje, a cada hora) o total de todo mundo é registrado no contrato. Cada registro espera <strong>500 blocos</strong> (8 horas e 20 minutos) antes de valer. Nesse tempo, um registro falso pode ser cancelado. Depois disso, o GRAO fica disponível para saque.</p>
     <ol class="av-caminho">
       <li><span class="av-etapa">Minerado</span><span class="av-seta" aria-hidden="true">→</span></li>
       <li><span class="av-etapa">Registrado</span><span class="av-seta" aria-hidden="true">→</span></li>
@@ -81,7 +81,18 @@ scripts: pagina-ao-vivo
       <li><span class="av-etapa av-etapa-ok">Disponível para saque</span></li>
     </ol>
     <div class="av-espera" id="av-espera"><div class="rotulo">Blocos esperando o próximo registro</div><div class="numero" id="av-espera-blocos">—</div><div class="rotulo" id="av-espera-quando"></div></div>
-    <div id="av-registros" class="av-registros"></div>
+  <div class="t-reg-grade av-fila">
+    <div class="t-reg-vigor">
+      <div class="rotulo">Em vigor (já dá para sacar)</div>
+      <div class="numero" id="t-epoca">—</div>
+      <div class="t-reg-info" id="t-epoca-info"></div>
+      <div id="t-proximo" class="t-proximo oculto"></div>
+    </div>
+    <div class="t-reg-fila">
+      <div class="t-fila-topo"><div class="rotulo" id="t-fila-titulo">Esperando os 500 blocos</div><a href="/conferir">conferir os registros</a></div>
+      <div id="t-fila"><p class="t-reg-info">—</p></div>
+    </div>
+  </div>
   </div>
 </section>
 

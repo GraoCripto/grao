@@ -3,6 +3,7 @@
 // desde o bloco em que o contrato foi publicado, com o próprio marcador de onde parou.
 import { parseAbiItem, createPublicClient, http } from 'viem';
 import { config } from './config.js';
+import { FOLGA, lerEventos } from './eventos.js';
 import { db, lerEstado, gravarEstado } from './db.js';
 import { leitor as leitorPadrao } from './publicacao.js';
 
@@ -13,7 +14,6 @@ const leitor = config.rpcEventos && config.rpcEventos !== config.rpc
 const EVENTO = parseAbiItem('event Sacado(address indexed conta, uint256 valor, uint256 total)');
 const PEDACO = 200n;
 const PEDACOS_POR_VEZ = 30;
-const CONFIRMACOES = 5n;
 const CHAVE = 'saques_lidos_ate';
 
 db.exec(`
@@ -45,12 +45,12 @@ export async function acompanharSaques() {
   lendo = true;
   let novos = 0;
   try {
-    const topo = (await leitor.getBlockNumber()) - CONFIRMACOES;
+    const topo = (await leitor.getBlockNumber()) - FOLGA;
     let de = BigInt(lerEstado(CHAVE, String(BigInt(config.desdeBloco || 0) - 1n))) + 1n;
     if (de < 0n) de = 0n;
     for (let i = 0; i < PEDACOS_POR_VEZ && de <= topo; i++) {
       const ate = de + PEDACO - 1n < topo ? de + PEDACO - 1n : topo;
-      const logs = await leitor.getLogs({ address: config.contrato, event: EVENTO, fromBlock: de, toBlock: ate });
+      const logs = await lerEventos(leitor, { address: config.contrato, event: EVENTO, fromBlock: de, toBlock: ate });
       const horas = new Map();
       for (const l of logs) if (!horas.has(l.blockNumber)) horas.set(l.blockNumber, Number((await leitor.getBlock({ blockNumber: l.blockNumber })).timestamp));
       gravarPedaco(logs.map((l) => [l.transactionHash.toLowerCase(), l.logIndex, Number(l.blockNumber), l.args.conta.toLowerCase(),

@@ -24,7 +24,14 @@ await p.waitForFunction(() => document.querySelector('#l-existe').textContent !=
 caso('cartões preenchidos', (await p.textContent('#l-criado')) === '135.000', await p.textContent('#l-criado'));
 caso('comprado / vendido', (await p.textContent('#l-trocas')) === '500 / 2.000', await p.textContent('#l-trocas'));
 await p.waitForSelector('#l-lista .lv-tipo');
-caso('lista com todas as movimentações', (await linhas(p).count()) === Math.min(100, api.lista.length));
+caso('começa com 20 movimentações', (await linhas(p).count()) === Math.min(20, api.lista.length));
+caso('o botão "Carregar mais" só aparece se houver mais', (await p.isVisible('#l-mais')) === api.lista.length > 20);
+while (await p.isVisible('#l-mais')) {
+  const antes = await linhas(p).count();
+  await p.click('#l-mais');
+  await p.waitForFunction((n) => document.querySelectorAll('#l-lista tr').length > n, antes);
+}
+caso('"Carregar mais" chega em todas as movimentações', (await linhas(p).count()) === api.lista.length, String(api.lista.length));
 caso('primeira linha é a compra, com o selo', (await p.textContent('#l-lista tr:first-child .lv-tipo')) === 'Compra');
 caso('a pool aparece pelo nome', (await p.locator('#l-lista .lv-especial', { hasText: 'Pool da Uniswap' }).count()) >= 2);
 caso('saque mostra "Contrato do Grão" como origem', (await p.locator('#l-lista tr:has(.lv-saque) td:nth-child(3) .lv-especial', { hasText: 'Contrato do Grão' }).count()) === 2);
@@ -40,7 +47,7 @@ await p.waitForFunction(() => document.querySelectorAll('#l-lista tr').length ==
 caso('filtro de tipo: só a venda', (await p.textContent('#l-lista .lv-tipo')) === 'Venda');
 caso('o filtro vai para o endereço da página', p.url().includes('tipo=venda'));
 await p.click('#l-limpar');
-await p.waitForFunction((n) => document.querySelectorAll('#l-lista tr').length === n, Math.min(100, api.lista.length));
+await p.waitForFunction((n) => document.querySelectorAll('#l-lista tr').length === n, Math.min(20, api.lista.length));
 caso('limpar volta tudo', !p.url().includes('tipo='));
 
 // clicar numa carteira filtra por ela

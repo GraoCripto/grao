@@ -18,9 +18,10 @@ scripts: pagina-transparencia
       <div class="rotulo">Valid (you can withdraw)</div>
       <div class="numero" id="t-epoca">—</div>
       <div class="t-reg-info" id="t-epoca-info"></div>
+      <div id="t-proximo" class="t-proximo oculto"></div>
     </div>
     <div class="t-reg-fila">
-      <div class="rotulo">Waiting for the 500 blocks</div>
+      <div class="t-fila-topo"><div class="rotulo" id="t-fila-titulo">Waiting for the 500 blocks</div><a href="/en/conferir">verify the registrations</a></div>
       <div id="t-fila"><p class="t-reg-info">—</p></div>
     </div>
   </div>
@@ -107,10 +108,11 @@ scripts: pagina-transparencia
 
 <h2>Registrations in the contract</h2>
 <p class="suave">Each registration stores in the contract the Merkle root of all balances and the hash of the latest block. Click the transaction to see it on chain.</p>
-<div class="tabela-rola"><table>
+<div class="tabela-rola"><table class="tabela-linhas tabela-registros">
   <thead><tr><th>#</th><th>When</th><th class="dir">Blocks</th><th class="dir">Total</th><th>Root</th><th>List</th><th>Transaction</th></tr></thead>
   <tbody id="t-registros"></tbody>
 </table></div>
+<p class="ver-mais"><button type="button" class="botao secundario" id="t-registros-mais" hidden>See older registrations</button></p>
 
 <div class="cartao" style="margin-top:14px">
   <h3>Withdrawal proof for an address</h3>
@@ -121,11 +123,11 @@ scripts: pagina-transparencia
   <pre class="mono" id="t-prova" style="white-space:pre-wrap;word-break:break-all"></pre>
 </div>
 
-<p>The full list of the latest registration (who is owed how much) is public: <a href="/api/registros/ultimo">download grao-registro-ultimo.json</a>. With it you can check the root stored in the contract and, if the website goes down, withdraw on the <a href="/saque-emergencia">emergency withdrawal page</a> (in Portuguese).</p>
+<p style="margin-top:14px">The full list of the latest registration (who is owed how much) is public: <a href="/api/registros/ultimo">download grao-registro-ultimo.json</a>. With it you can check the root stored in the contract and, if the website goes down, withdraw on the <a href="/saque-emergencia">emergency withdrawal page</a> (in Portuguese).</p>
 
 <div class="cartao" style="margin-top:14px">
   <h3>The creator mines like anyone else</h3>
-  <p class="suave">The creator of GRAO started with zero, like everyone. Their address is <span class="mono" id="t-criador">—</span>, and it shows in the ranking below, marked as <strong>creator</strong>.</p>
+  <p class="suave">The creator of GRAO started with zero, like everyone. Their address is <span class="mono" id="t-criador">—</span>, and it shows in the <a href="/en/ranking">Ranking</a>, marked as <strong>creator</strong>.</p>
 </div>
 
 <div class="cartao" style="margin-top:14px">
@@ -135,16 +137,8 @@ scripts: pagina-transparencia
 </div>
 
 <h2>Latest blocks <a href="/en/blocos" style="font-size:.9rem;font-weight:400;margin-left:8px">see all blocks →</a></h2>
-<div class="tabela-rola"><table>
-  <thead><tr><th>Block</th><th>Time</th><th class="dir">Reward</th><th class="dir">Miners</th><th></th></tr></thead>
+<div class="tabela-rola"><table class="tabela-blocos">
+  <thead><tr><th>Block</th><th>Time</th><th class="dir">Reward</th><th class="dir so-largo">Miners</th><th></th></tr></thead>
   <tbody id="t-blocos-lista"></tbody>
 </table></div>
 <div id="t-detalhe" class="cartao oculto" style="margin-top:12px"></div>
-
-<h2>Ranking</h2>
-<p class="suave">Badges are just for fun: they give no extra GRAO and no advantage at all. Want to show a name instead of 0x…? <a href="/en/apelido">Pick your nickname</a>. Podium, split and filters on the <a href="/en/ranking">Ranking</a> page.</p>
-<ul class="h-legenda" id="h-legenda"></ul>
-<div class="tabela-rola"><table>
-  <thead><tr><th>#</th><th>Address</th><th>Now</th><th>Badges</th><th class="dir">Blocks</th><th class="dir">Mined</th><th class="dir">Share</th></tr></thead>
-  <tbody id="t-ranking"></tbody>
-</table></div>

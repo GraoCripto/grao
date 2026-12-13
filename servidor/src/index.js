@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { verifyMessage, isAddress } from 'viem';
 import { config } from './config.js';
+import { atividade } from './agora.js';
 import { db, lerEstado, ganhoDe } from './db.js';
 import { minutoAtual, desafioDoMinuto, receberShares, fecharMinutos, trabalhoAberto, hex, agoraS, preencherHashes, tDaConta } from './minerio.js';
 import { publicarEpoca, cuidarDaPendente, conferirNaPartida, prova, ultimaEpoca, propostaEsperando, propostasEsperando, liberacoes, ativo, leitor, abi as abiGrao } from './publicacao.js';
 import { mensagemVinculo, vinculoDe, gravarVinculo } from './diario.js';
+import { motivo } from './eventos.js';
+import { horaDeRegistrar } from './horario.js';
 import { acompanharPagamentos, pagamentosDoPedido, lidosAte } from './pagamentos.js';
 import { processarMensagens, reverRecusadas, mensagemDoBloco, resumoMensagens, moderar } from './mensagens.js';
 import { resumoApelidos, moderarApelido } from './apelidos.js';
@@ -29,7 +32,7 @@ const qBloco = db.prepare('SELECT numero, minuto, recompensa, peso_total, minera
 const qHashDe = db.prepare('SELECT hash FROM blocos WHERE numero = ?');
 const qMaiorDoBloco = db.prepare('SELECT conta, peso FROM trabalho WHERE bloco = ? ORDER BY peso DESC LIMIT 1');
 const qEpocaDoBloco = db.prepare('SELECT numero, tx, criada_em, blocos, hash_bloco, valida_em, valeu FROM epocas WHERE blocos >= ? ORDER BY numero LIMIT 1');
-const qEpocas = db.prepare('SELECT numero, blocos, distribuido, raiz, hash_bloco, tx, criada_em, valida_em, valeu FROM epocas ORDER BY numero DESC LIMIT ?');
+const qEpocas = db.prepare('SELECT numero, blocos, distribuido, raiz, hash_bloco, tx, criada_em, valida_em, valeu FROM epocas WHERE numero < ? ORDER BY numero DESC LIMIT ?');
 
 /** Bloco com os dados do explorador: desafio do minuto (já encerrado), maior minerador e registro no contrato. */
 function blocoCompleto(b) {
@@ -93,14 +96,20 @@ function mineradores24h(blocos) {
   return cache24h.n;
 }
 
+/** Trabalho do minuto anterior: ainda aberto (segundos de tolerância) ou já fechado em bloco. */
+function minutoAnterior(m) {
+  const aberto = trabalhoAberto(m - 1);
+  if (aberto) return [...aberto].map(([conta, r]) => ({ conta, peso: r.peso }));
+  const b = qBloco.get(Number(lerEstado('ultimo_bloco', '0')));
+  return b && b.minuto === m - 1 ? qTrabalhoBloco.all(b.numero) : [];
+}
+const atividadeAgora = (m, agora) => atividade({ aberto: trabalhoAberto(m), anterior: minutoAnterior(m), decorrido: (agora - config.inicio) % 60, dificMin: config.dificMin });
+
 function estado(contaPedida) {
   const agora = agoraS();
   const m = minutoAtual(agora);
   const blocos = Number(lerEstado('ultimo_bloco', '0'));
-  const aberto = trabalhoAberto(m);
-  let pesoAgora = 0;
-  if (aberto) for (const r of aberto.values()) pesoAgora += r.peso;
-  const decorrido = Math.max(1, (agora - config.inicio) % 60);
+  const ativos = atividadeAgora(m, agora);
   return {
     inicio: config.inicio,
     agora: Math.floor(agora),
@@ -114,8 +123,8 @@ function estado(contaPedida) {
     blocos,
     proximaRecompensa: recompensaDoBloco(blocos + 1).toString(),
     emitidoPelaCurva: emissaoAte(blocos).toString(),
-    mineradoresAgora: aberto ? aberto.size : 0,
-    hashrateAgora: Math.round((pesoAgora * 2 ** config.dificMin) / decorrido),
+    mineradoresAgora: ativos.mineradores, // neste minuto ou no anterior (agora.js)
+    hashrateAgora: ativos.hashrate,
     mineradores24h: mineradores24h(blocos),
     contrato: config.contrato || null,
     criador: config.criador || null,
@@ -193,7 +202,7 @@ async function numeros() {
     ],
     mineradoPelosBlocos: minerado.toString(), // soma do que cada bloco deu (sem o reciclado)
     curvaAteAqui: emissaoAte(blocos).toString(), // o máximo que a curva permite até este bloco
-    mineradoresAgora: trabalhoAberto(m)?.size || 0,
+    mineradoresAgora: atividadeAgora(m, agoraS()).mineradores,
     mineradores24h: mineradores24h(blocos),
     hashrateUltimaHora: Math.round((hora.p * 2 ** config.dificMin) / 3600),
     blocosUltimaHora: hora.n,
@@ -451,7 +460,8 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/epocas') {
-      return responder(res, 200, qEpocas.all(Math.min(200, Number(url.searchParams.get('limite')) || 50)));
+      const antes = Number(url.searchParams.get('antes')) || Number.MAX_SAFE_INTEGER;
+      return responder(res, 200, qEpocas.all(antes, Math.min(200, Math.max(1, Number(url.searchParams.get('limite')) || 50))));
     }
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/bloco\/(\d+)$/))) {
@@ -467,7 +477,7 @@ const servidor = http.createServer(async (req, res) => {
       return res.end(texto);
     }
 
-    if (req.method === 'GET' && p === '/api/ranking') return responder(res, 200, ranking());
+    if (req.method === 'GET' && p === '/api/ranking') return responder(res, 200, ranking(Math.min(5000, Math.max(1, Number(url.searchParams.get('limite')) || 50))));
     if (req.method === 'GET' && p === '/api/mensagens') {
       const pag = url.searchParams.get('pagador');
       return responder(res, 200, resumoMensagens(Number(url.searchParams.get('limite')) || 50, pag && isAddress(pag) ? pag.toLowerCase() : null));
@@ -562,7 +572,7 @@ async function rotinaPublicacao() {
   // uma publicação que ficou no meio (queda, RPC, recibo atrasado) é resolvida primeiro, a qualquer hora
   try { await cuidarDaPendente(); } catch (e) { console.error('erro ao conferir a publicação pendente:', e.shortMessage || e.message); }
   const ultima = Number(lerEstado('ultima_publicacao', '0'));
-  if (Date.now() / 1000 - ultima < config.publicarACadaMin * 60) return;
+  if (!horaDeRegistrar(ultima, Date.now() / 1000, config.publicarACadaMin)) return;
   try { await publicarEpoca(); } catch (e) { console.error('erro ao publicar:', e.shortMessage || e.message); }
 }
 setInterval(rotinaPublicacao, 30_000);
@@ -576,15 +586,15 @@ async function rotinaPagamentos() {
   try {
     const n = await acompanharPagamentos();
     if (n) console.log(`${n} pagamento(s) novo(s) com GRAO`);
-  } catch (e) { console.error('erro ao ler pagamentos:', e.shortMessage || e.message); }
+  } catch (e) { console.error('erro ao ler pagamentos:', motivo(e)); }
   try {
     const s = await acompanharSaques();
     if (s) console.log(`${s} saque(s) novo(s)`);
-  } catch (e) { console.error('erro ao ler saques:', e.shortMessage || e.message); }
+  } catch (e) { console.error('erro ao ler saques:', motivo(e)); }
   try {
     const l = await acompanharLivro();
     if (l) console.log(`${l} movimentação(ões) nova(s) no livro`);
-  } catch (e) { console.error('erro ao ler o livro:', e.shortMessage || e.message); }
+  } catch (e) { console.error('erro ao ler o livro:', motivo(e)); }
   try {
     for (const m of await processarMensagens()) console.log(`mensagem no bloco ${m.bloco}: ${JSON.stringify(m.texto)} (tx ${m.tx})`);
   } catch (e) { console.error('erro ao processar mensagens:', e.shortMessage || e.message); }

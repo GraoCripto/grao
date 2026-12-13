@@ -32,7 +32,7 @@ scripts:
     <li><strong>The order code (<span class="mono">ref</span>)</strong> is the one you generated for that order, unique and hard to guess (for example, 32 random bytes). Never accept the same <span class="mono">ref</span> twice.</li>
     <li><strong>The receiver</strong> is your address. Anyone can emit a <span class="mono">Pago</span> with your <span class="mono">ref</span> while paying someone else: that is not a payment to you.</li>
     <li><strong>The amount</strong> is at least the price, and the split (how much is burned and how much goes to miners) is the one you agreed on. If you count on receiving a net amount, check <span class="mono">paraRecebedor</span> (to receiver).</li>
-    <li><strong>Confirmations:</strong> wait a few Base blocks before delivering. The Grão server only shows a payment after 5 blocks (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), but ideally read the event straight from the network.</li>
+    <li><strong>Confirmations:</strong> wait a few Base blocks before delivering. The Grão server only shows a payment after 50 blocks, about 10 seconds (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), but ideally read the event straight from the network.</li>
   </ol>
   <p class="aviso"><strong>Never send GRAO straight to the contract address</strong> (with a plain transfer, outside the pay function). That GRAO belongs to nobody: it stays locked in the contract forever and does not come back, not even to the sender.</p>
 </div>

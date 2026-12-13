@@ -18,9 +18,10 @@ scripts: pagina-transparencia
       <div class="rotulo">Em vigor (já dá para sacar)</div>
       <div class="numero" id="t-epoca">—</div>
       <div class="t-reg-info" id="t-epoca-info"></div>
+      <div id="t-proximo" class="t-proximo oculto"></div>
     </div>
     <div class="t-reg-fila">
-      <div class="rotulo">Esperando os 500 blocos</div>
+      <div class="t-fila-topo"><div class="rotulo" id="t-fila-titulo">Esperando os 500 blocos</div><a href="/conferir">conferir os registros</a></div>
       <div id="t-fila"><p class="t-reg-info">—</p></div>
     </div>
   </div>
@@ -107,10 +108,11 @@ scripts: pagina-transparencia
 
 <h2>Registros no contrato</h2>
 <p class="suave">Cada registro grava no contrato a raiz de Merkle de todos os saldos e o hash do último bloco. Clique na transação para ver na rede.</p>
-<div class="tabela-rola"><table>
+<div class="tabela-rola"><table class="tabela-linhas tabela-registros">
   <thead><tr><th>#</th><th>Quando</th><th class="dir">Blocos</th><th class="dir">Total</th><th>Raiz</th><th>Lista</th><th>Transação</th></tr></thead>
   <tbody id="t-registros"></tbody>
 </table></div>
+<p class="ver-mais"><button type="button" class="botao secundario" id="t-registros-mais" hidden>Ver registros mais antigos</button></p>
 
 <div class="cartao" style="margin-top:14px">
   <h3>Prova de saque de um endereço</h3>
@@ -121,11 +123,11 @@ scripts: pagina-transparencia
   <pre class="mono" id="t-prova" style="white-space:pre-wrap;word-break:break-all"></pre>
 </div>
 
-<p>A lista completa do último registro (quem tem direito a quanto) é pública: <a href="/api/registros/ultimo">baixar grao-registro-ultimo.json</a>. Com ela dá para conferir a raiz gravada no contrato e, se o site sair do ar, sacar pela <a href="/saque-emergencia">página de saque de emergência</a>.</p>
+<p style="margin-top:14px">A lista completa do último registro (quem tem direito a quanto) é pública: <a href="/api/registros/ultimo">baixar grao-registro-ultimo.json</a>. Com ela dá para conferir a raiz gravada no contrato e, se o site sair do ar, sacar pela <a href="/saque-emergencia">página de saque de emergência</a>.</p>
 
 <div class="cartao" style="margin-top:14px">
   <h3>O criador minera como qualquer um</h3>
-  <p class="suave">O criador do GRAO começou com zero, como todo mundo. O endereço dele é <span class="mono" id="t-criador">—</span>, e ele aparece no ranking abaixo, marcado como <strong>criador</strong>.</p>
+  <p class="suave">O criador do GRAO começou com zero, como todo mundo. O endereço dele é <span class="mono" id="t-criador">—</span>, e ele aparece no <a href="/ranking">Ranking</a>, marcado como <strong>criador</strong>.</p>
 </div>
 
 <div class="cartao" style="margin-top:14px">
@@ -135,16 +137,8 @@ scripts: pagina-transparencia
 </div>
 
 <h2>Últimos blocos <a href="/blocos" style="font-size:.9rem;font-weight:400;margin-left:8px">ver todos os blocos →</a></h2>
-<div class="tabela-rola"><table>
-  <thead><tr><th>Bloco</th><th>Hora</th><th class="dir">Recompensa</th><th class="dir">Mineradores</th><th></th></tr></thead>
+<div class="tabela-rola"><table class="tabela-blocos">
+  <thead><tr><th>Bloco</th><th>Hora</th><th class="dir">Recompensa</th><th class="dir so-largo">Mineradores</th><th></th></tr></thead>
   <tbody id="t-blocos-lista"></tbody>
 </table></div>
 <div id="t-detalhe" class="cartao oculto" style="margin-top:12px"></div>
-
-<h2>Ranking</h2>
-<p class="suave">As medalhas são só por diversão: não dão GRAO a mais nem vantagem nenhuma. Quer aparecer com um nome em vez do 0x…? <a href="/apelido">Escolha seu apelido</a>. Pódio, divisão e filtros na página <a href="/ranking">Ranking</a>.</p>
-<ul class="h-legenda" id="h-legenda"></ul>
-<div class="tabela-rola"><table>
-  <thead><tr><th>#</th><th>Endereço</th><th>Agora</th><th>Medalhas</th><th class="dir">Blocos</th><th class="dir">Minerado</th><th class="dir">Participação</th></tr></thead>
-  <tbody id="t-ranking"></tbody>
-</table></div>

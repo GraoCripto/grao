@@ -13,6 +13,7 @@
 // o livro olha quanto o saldo de cada endereço mudou na transação, não cada repasse.
 import { parseAbiItem, createPublicClient, http, toEventSelector, decodeEventLog } from 'viem';
 import { config } from './config.js';
+import { lerEventos } from './eventos.js';
 import { db, lerEstado, gravarEstado } from './db.js';
 import { leitor as leitorPadrao } from './publicacao.js';
 import { linhasDaTransacao, ZERO } from '../../comum/livro.js';
@@ -82,7 +83,7 @@ export async function acompanharLivro() {
     if (de < BigInt(primeiro)) de = BigInt(primeiro);
     for (let k = 0; k < PEDACOS_POR_VEZ && de <= topo; k++) {
       const ate = de + PEDACO - 1n < topo ? de + PEDACO - 1n : topo;
-      const logs = await leitor.getLogs({ address: config.contrato, event: TRANSFER, fromBlock: de, toBlock: ate });
+      const logs = await lerEventos(leitor, { address: config.contrato, event: TRANSFER, fromBlock: de, toBlock: ate });
       const porTx = new Map();
       for (const l of logs) {
         const tx = l.transactionHash.toLowerCase();
