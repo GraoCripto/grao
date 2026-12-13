@@ -1,4 +1,5 @@
 import { estado, formatarGrao, inteiro, taxa, t, LOCALE, EN, pedir, $ } from './util.js';
+import { mostrarConversas } from './conversas.js';
 
 const MAXIMO = 10_000_000_000; // limite de GRAO, para sempre
 
@@ -68,5 +69,6 @@ async function atualizarMercado() {
 
 atualizarEstado();
 atualizarMercado();
+mostrarConversas();
 setInterval(atualizarEstado, 15000);
 setInterval(atualizarMercado, 60000);

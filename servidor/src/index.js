@@ -14,6 +14,7 @@ import { resumoApelidos, moderarApelido } from './apelidos.js';
 import { acompanharSaques, resumoSaques } from './saques.js';
 import { acompanharLivro, resumoLivro } from './livro.js';
 import { mercado } from './mercado.js';
+import * as comunidade from './comunidade.js';
 import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
 import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
@@ -80,6 +81,8 @@ function historico() {
   cacheHist = { em: Date.now(), valor: { dias, marcos, blocos: ultimo, calculadoEm: Math.floor(Date.now() / 1000) }, dias: new Map(qDiasPorConta.all().map((r) => [r.conta, r.dias])) };
   return cacheHist;
 }
+
+comunidade.ligarComunidade({ dias: (conta) => historico().dias.get(conta) || 0 });
 
 let cache24h = { em: 0, blocos: -1, n: 0 };
 function mineradores24h(blocos) {
@@ -469,6 +472,27 @@ const servidor = http.createServer(async (req, res) => {
       const pag = url.searchParams.get('pagador');
       return responder(res, 200, resumoMensagens(Number(url.searchParams.get('limite')) || 50, pag && isAddress(pag) ? pag.toLowerCase() : null));
     }
+    // Comunidade (comunidade.js): ler é aberto; escrever exige a sessão de uma carteira que minerou
+    if (p === '/api/comunidade' || p.startsWith('/api/comunidade/')) {
+      const sessao = req.headers.authorization;
+      const eu = comunidade.quemEh(sessao);
+      const rota = p.slice('/api/comunidade'.length);
+      if (req.method === 'GET') {
+        if (rota === '') return responder(res, 200, comunidade.listar({ secao: url.searchParams.get('secao'), pagina: url.searchParams.get('pagina'), eu }));
+        if (rota === '/ultimas') return responder(res, 200, comunidade.ultimas(Number(url.searchParams.get('limite')) || 4));
+        if ((m = rota.match(/^\/assunto\/(\d{1,9})$/))) return responder(res, 200, comunidade.topico(Number(m[1]), eu));
+      }
+      if (req.method === 'POST') {
+        const corpo = await lerCorpo(req);
+        if (rota === '/entrar') return responder(res, 200, await comunidade.entrar(corpo));
+        if (rota === '/sair') return responder(res, 200, comunidade.sair(sessao));
+        if (rota === '/assunto') return responder(res, 200, comunidade.abrirTopico(corpo, eu, ip));
+        if (rota === '/responder') return responder(res, 200, comunidade.responderTopico(corpo, eu, ip));
+        if (rota === '/apagar') return responder(res, 200, comunidade.apagarPost(corpo, eu));
+        if (rota === '/moderar') return responder(res, 200, comunidade.moderarPeloSite(corpo, eu));
+      }
+      return responder(res, 404, { erro: 'rota desconhecida' });
+    }
     // moderação pelos botões do aviso no celular: POST faz; GET mostra uma página com o botão
     // (para o link aberto no navegador não agir sozinho). O token vale só para aquela mensagem e ação.
     if (p === '/api/moderar' && (req.method === 'GET' || req.method === 'POST')) {
@@ -476,6 +500,13 @@ const servidor = http.createServer(async (req, res) => {
       const nome = { aprovar: 'Aprovar', esconder: 'Esconder' }[q.acao] || '?';
       const html = (corpo) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderar mensagem</title><body style="font:18px system-ui;max-width:32rem;margin:2rem auto;padding:0 1rem">${corpo}</body>`); };
       const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      if (url.searchParams.get('tipo') === 'comunidade') {
+        const acao = { aprovar: 'Aprovar o texto', esconder: 'Esconder o texto', bloquear: 'Bloquear a carteira e esconder tudo dela', desbloquear: 'Desbloquear a carteira' }[q.acao] || '?';
+        if (req.method === 'GET') return html(`<p>${esc(acao)}?</p><form method="post"><button style="font-size:1.1rem;padding:.6rem 1.2rem">${esc(acao)}</button></form>`);
+        const c = comunidade.moderarPeloLink(url.searchParams.get('id'), q.acao, q.t);
+        const feito = { aprovar: 'texto aprovado, já aparece no site', esconder: 'texto escondido do site', bloquear: 'carteira bloqueada e textos dela escondidos', desbloquear: 'carteira desbloqueada (os textos continuam escondidos)' }[q.acao];
+        return html(`<p>Pronto: ${feito}.</p><blockquote>${esc(c.titulo || '')} ${esc(c.texto)}</blockquote>${q.acao === 'bloquear' ? `<p><a href="${esc(comunidade.linkModerar(c.id, 'desbloquear'))}">Foi engano? Desbloquear</a></p>` : ''}`);
+      }
       if (req.method === 'GET') return html(`<p>${esc(nome)} ${url.searchParams.get('tipo') === 'nome' ? 'o apelido' : 'a mensagem'} desta transação?</p><form method="post"><button style="font-size:1.1rem;padding:.6rem 1.2rem">${esc(nome)}</button></form>`);
       if (url.searchParams.get('tipo') === 'nome') {
         const a = moderarApelido(q.tx, q.log, q.acao, q.t);

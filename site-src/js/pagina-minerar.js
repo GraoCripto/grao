@@ -1,6 +1,7 @@
 import { $, pedir, estado, ehEndereco, formatarGrao, taxa, el, inteiro, hora, curto, t, LOCALE, link, erroTxt } from './util.js';
 import { criarIdentidade, contaSalva, salvarConta, ehIdentidadeLocal } from './identidade.js';
 import { ehCelular, modos, criarMotor, lerMineracao, salvarMineracao, CHAVE_MINERANDO, prefereGpu, salvarPrefGpu, continuarEscondida, salvarContinuarEscondida, temPlaca, pegarTrava } from './motor.js';
+import { mostrarConversas } from './conversas.js';
 
 let carregando = false;
 let gpuDisponivel = false;
@@ -271,3 +272,5 @@ async function atualizarTopo() {
 }
 atualizarTopo();
 setInterval(atualizarTopo, 15000);
+
+mostrarConversas();

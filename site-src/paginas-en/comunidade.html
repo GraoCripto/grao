@@ -1,0 +1,48 @@
+titulo: Community — GRAO
+descricao: Talk with people who mine GRAO: ask questions, share mining tips and suggest ideas for the project.
+scripts: pagina-comunidade
+---
+<div id="co-lista">
+  <span class="sobretitulo">Talk</span>
+  <h1>Community</h1>
+  <p class="lead">Questions, tips and ideas from people who mine GRAO. Anyone can read. To write, you only need to have mined one block: you sign in with your wallet, no password and no email.</p>
+</div>
+
+<div class="aviso co-golpe"><strong>Beware of scams:</strong> nobody from Grão asks for your 12 words, your key or your password, or contacts you in private. Whoever asks is trying to steal from you.</div>
+
+<div class="co-entrada cartao" id="co-entrada" aria-live="polite"></div>
+
+<div id="co-quadro">
+  <div class="co-barra">
+    <div class="segmentos co-secoes" id="co-secoes" role="group" aria-label="Section"></div>
+    <button class="botao" id="co-novo" type="button">New topic</button>
+  </div>
+  <form class="cartao co-form oculto" id="co-form-assunto">
+    <h3>New topic</h3>
+    <label for="co-secao">Section</label>
+    <select id="co-secao"></select>
+    <label for="co-titulo">Title</label>
+    <input type="text" id="co-titulo" maxlength="120" autocomplete="off" placeholder="Your question or idea in one sentence">
+    <label for="co-texto">Text</label>
+    <textarea id="co-texto" rows="6" placeholder="Take your time to explain. Do not write personal data."></textarea>
+    <div class="g-contador" id="co-contador"></div>
+    <div class="botoes"><button class="botao" type="submit">Publish</button><button class="botao secundario" type="button" id="co-cancelar">Cancel</button></div>
+    <p class="g-status" id="co-status" role="status"></p>
+  </form>
+  <div class="co-topicos" id="co-topicos"><p class="suave">Loading…</p></div>
+  <div class="co-paginas" id="co-paginas"></div>
+</div>
+
+<div id="co-assunto" class="oculto"></div>
+
+<details class="cartao co-regras">
+  <summary>Community rules</summary>
+  <ul>
+    <li>Respect: no insults, threats or prejudice.</li>
+    <li>Do not promise profit or price. GRAO is an experimental project and may never be worth anything.</li>
+    <li>Do not post personal data, yours or anyone else's: what you write is public.</li>
+    <li>Texts with a link, wallet address, phone number or a subject common in scams only show up after approval.</li>
+    <li>Anyone using the Community for scams or advertising is blocked. Their mining and balance do not change.</li>
+    <li>You can delete what you wrote whenever you want. The text is erased from the site and from our database; old backups disappear over time.</li>
+  </ul>
+</details>

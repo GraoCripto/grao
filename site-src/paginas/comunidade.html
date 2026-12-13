@@ -1,0 +1,48 @@
+titulo: Comunidade — GRAO
+descricao: Converse com quem minera GRAO: tire dúvidas, troque dicas de mineração e dê ideias para o projeto.
+scripts: pagina-comunidade
+---
+<div id="co-lista">
+  <span class="sobretitulo">Conversa</span>
+  <h1>Comunidade</h1>
+  <p class="lead">Dúvidas, dicas e ideias de quem minera GRAO. Qualquer pessoa pode ler. Para escrever, basta ter minerado um bloco: você entra com a sua carteira, sem senha e sem e-mail.</p>
+</div>
+
+<div class="aviso co-golpe"><strong>Cuidado com golpe:</strong> ninguém do Grão pede suas 12 palavras, sua chave ou sua senha, nem chama no privado. Quem pede está tentando roubar.</div>
+
+<div class="co-entrada cartao" id="co-entrada" aria-live="polite"></div>
+
+<div id="co-quadro">
+  <div class="co-barra">
+    <div class="segmentos co-secoes" id="co-secoes" role="group" aria-label="Seção"></div>
+    <button class="botao" id="co-novo" type="button">Abrir assunto</button>
+  </div>
+  <form class="cartao co-form oculto" id="co-form-assunto">
+    <h3>Novo assunto</h3>
+    <label for="co-secao">Seção</label>
+    <select id="co-secao"></select>
+    <label for="co-titulo">Título</label>
+    <input type="text" id="co-titulo" maxlength="120" autocomplete="off" placeholder="Sua pergunta ou ideia em uma frase">
+    <label for="co-texto">Texto</label>
+    <textarea id="co-texto" rows="6" placeholder="Explique com calma. Não escreva dados pessoais."></textarea>
+    <div class="g-contador" id="co-contador"></div>
+    <div class="botoes"><button class="botao" type="submit">Publicar</button><button class="botao secundario" type="button" id="co-cancelar">Cancelar</button></div>
+    <p class="g-status" id="co-status" role="status"></p>
+  </form>
+  <div class="co-topicos" id="co-topicos"><p class="suave">Carregando…</p></div>
+  <div class="co-paginas" id="co-paginas"></div>
+</div>
+
+<div id="co-assunto" class="oculto"></div>
+
+<details class="cartao co-regras">
+  <summary>Regras da Comunidade</summary>
+  <ul>
+    <li>Respeito: nada de ofensa, ameaça ou preconceito.</li>
+    <li>Não prometa lucro nem preço. O GRAO é um projeto experimental e pode nunca valer nada.</li>
+    <li>Não publique dados pessoais, seus ou de outros: o que você escreve é público.</li>
+    <li>Textos com link, endereço de carteira, telefone ou assunto comum em golpe só aparecem depois de aprovados.</li>
+    <li>Quem usa a Comunidade para golpe ou propaganda é bloqueado. A mineração e o saldo da pessoa não mudam.</li>
+    <li>Você pode apagar o que escreveu quando quiser. O texto é apagado do site e do nosso banco de dados; cópias de segurança antigas somem com o tempo.</li>
+  </ul>
+</details>
