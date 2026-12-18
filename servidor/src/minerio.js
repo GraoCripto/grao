@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { db, lerEstado, gravarEstado, ganhoDe, idDe } from './db.js';
 import { recompensaDoBloco } from '../../comum/curva.js';
 import { hashDoBloco, HASH_ZERO } from '../../comum/hashbloco.js';
-import { tPeloHistorico, pesoDaShare, compromissoDasShares, JANELA_HISTORICO } from '../../comum/trabalho.js';
+import { tDoMinuto, pesoDaShare, compromissoDasShares, JANELA_HISTORICO } from '../../comum/trabalho.js';
 
 const enc = new TextEncoder();
 
@@ -53,7 +53,7 @@ const abertos = new Map();
 // (GET /api/estado?conta=…). O `t` que o minerador declara é ignorado: as shares são conferidas e
 // pagas pelo `t` do servidor. Minerador antigo que declarar outro `t` recebe `tTravado` na resposta e
 // passa a usar o do servidor (o cliente faz isso desde a fase 1).
-const historicoPeso = db.prepare(`SELECT t.peso FROM trab t JOIN ids i ON i.id = t.cid JOIN blocos b ON b.numero = t.bloco
+const historicoPeso = db.prepare(`SELECT b.minuto, t.peso FROM trab t JOIN ids i ON i.id = t.cid JOIN blocos b ON b.numero = t.bloco
   WHERE i.conta = ? AND b.minuto BETWEEN ? AND ? ORDER BY t.bloco DESC LIMIT ${JANELA_HISTORICO.blocos}`);
 const cacheT = new Map(); // `${minuto}|${conta}` -> t
 // Teto de shares por endereço por minuto. Só uma máquina muito rápida no 1º ou 2º minuto de um endereço
@@ -66,8 +66,8 @@ export function tDaConta(conta, minuto) {
   const chave = `${minuto}|${conta}`;
   let t = cacheT.get(chave);
   if (t === undefined) {
-    const pesos = historicoPeso.all(conta, minuto - JANELA_HISTORICO.de, minuto - JANELA_HISTORICO.ate).map((r) => r.peso);
-    t = tPeloHistorico(config.dificMin, pesos);
+    const recentes = historicoPeso.all(conta, minuto - JANELA_HISTORICO.de, minuto - JANELA_HISTORICO.ate).map((r) => [r.minuto, r.peso]);
+    t = tDoMinuto({ dificMin: config.dificMin, minuto, recentes, quedaDesde: config.quedaDesde });
     cacheT.set(chave, t);
     if (cacheT.size > 50_000) for (const k of cacheT.keys()) { if (Number(k.split('|')[0]) < minuto - 2) cacheT.delete(k); else break; }
   }

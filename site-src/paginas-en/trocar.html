@@ -1,0 +1,60 @@
+titulo: Swap ETH and GRAO — GRAO
+descricao: Buy or sell GRAO with ETH directly in the Uniswap pool on Base, from your own wallet.
+scripts: pagina-trocar
+---
+<h1>Swap ETH and GRAO</h1>
+<p class="lead">Buy or sell GRAO directly in the Uniswap pool on Base, from your own wallet (MetaMask or another). The money goes from your wallet to Uniswap's official contracts and back. This site never holds or touches anything.</p>
+
+<section class="cartao tr-cartao" style="margin-top:20px" aria-labelledby="tr-titulo">
+  <h2 id="tr-titulo" class="oculto-visual">Swap</h2>
+  <div class="segmentos tr-lado" role="group" aria-label="Buy or sell">
+    <button type="button" id="tr-comprar" aria-pressed="true">Buy GRAO</button>
+    <button type="button" id="tr-vender" aria-pressed="false">Sell GRAO</button>
+  </div>
+
+  <label for="tr-valor" class="tr-rotulo">You pay</label>
+  <div class="tr-campo">
+    <input id="tr-valor" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+    <span class="tr-moeda" id="tr-moeda-entra">ETH</span>
+  </div>
+  <div class="tr-saldo"><span id="tr-saldo-entra"></span> <button type="button" class="botao-icone oculto" id="tr-tudo">All</button></div>
+
+  <div class="tr-seta" aria-hidden="true">↓</div>
+
+  <div class="tr-rotulo">You receive (estimated)</div>
+  <div class="tr-campo tr-saida">
+    <span id="tr-saida">0</span>
+    <span class="tr-moeda" id="tr-moeda-sai">GRAO</span>
+  </div>
+
+  <dl class="tr-detalhes">
+    <div><dt>Price of this swap</dt><dd id="tr-preco">—</dd></div>
+    <div><dt>Current pool price</dt><dd id="tr-preco-pool">—</dd></div>
+    <div><dt>Difference from current price</dt><dd id="tr-impacto">—</dd></div>
+    <div><dt>Guaranteed minimum</dt><dd id="tr-minimo">—</dd></div>
+    <div><dt>Tolerance</dt><dd><select id="tr-tolerancia" aria-label="Price tolerance"><option value="100">1%</option><option value="300" selected>3%</option><option value="500">5%</option></select></dd></div>
+  </dl>
+  <p class="tr-aviso oculto" id="tr-aviso" role="alert"></p>
+  <label class="cw-check oculto" id="tr-entendi-caixa"><input type="checkbox" id="tr-entendi"> I understand: I will receive much less than the current pool price.</label>
+
+  <div class="botoes">
+    <button class="botao secundario" id="tr-conectar">Connect wallet</button>
+    <button class="botao oculto" id="tr-autorizar">Approve selling GRAO</button>
+    <button class="botao oculto" id="tr-trocar" disabled>Buy GRAO</button>
+  </div>
+  <p id="tr-status" class="g-status" aria-live="polite"></p>
+  <p class="dica">You need a few cents of ETH on Base for the transaction fee. The pool is still small: large swaps move the price a lot. The page shows beforehand how much you get, and the network rejects the swap (you lose nothing but the fee) if the price gets worse than the tolerance.</p>
+</section>
+
+<details class="cartao" style="margin-top:14px">
+  <summary>How it works and which contracts are used</summary>
+  <ul class="suave">
+    <li>The pool is ETH/GRAO on Uniswap v4, Base network, 0.9% fee (which goes to whoever provided liquidity), no hook.</li>
+    <li>Before you confirm, the page asks Uniswap's quote contract (V4Quoter) how much you get. That is read-only and free.</li>
+    <li>The swap goes through Uniswap's Universal Router, the same one the Uniswap app uses. When buying, if the pool uses less ETH than you sent, the rest comes back to your wallet in the same transaction.</li>
+    <li>On your first sale, the wallet asks for an approval so the Universal Router can use your GRAO through Permit2 (Uniswap's approval system). It lasts 30 days and only works for your wallet.</li>
+    <li>Contracts: Universal Router <a class="mono" rel="noopener" href="https://basescan.org/address/0x6ff5693b99212da76ad316178a184ab56d299b43">0x6ff5…9b43</a>, V4Quoter <a class="mono" rel="noopener" href="https://basescan.org/address/0x0d5e0f971ed27fbff6c2837bf31316121532048d">0x0d5e…048d</a>, Permit2 <a class="mono" rel="noopener" href="https://basescan.org/address/0x000000000022D473030F116dDEE9F6B43aC78BA3">0x0000…8BA3</a>, GRAO <span data-contrato></span>.</li>
+    <li>You can also use the <a id="tr-uniswap" rel="noopener" href="https://app.uniswap.org/">Uniswap app</a>, but it may not show the pool while it is this small.</li>
+    <li><strong>Nobody guarantees a price or a buyer.</strong> GRAO is an experiment, with no backing.</li>
+  </ul>
+</details>

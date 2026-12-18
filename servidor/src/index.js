@@ -135,6 +135,7 @@ function estado(contaPedida) {
     propostas: propostasEsperando(), // contrato versão 4: todos os que esperam valer (a fila), do mais antigo ao mais novo
     publicacaoAtiva: ativo,
     registroACadaMin: config.publicarACadaMin, // de quanto em quanto tempo o servidor propõe um registro
+    dificQuedaDesde: config.quedaDesde, // minuto em que começa a queda rápida da dificuldade (a conferência usa)
     // regras do servidor, públicas (antes só estavam no código)
     regras: {
       dificMin: config.dificMin,

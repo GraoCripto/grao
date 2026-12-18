@@ -48,7 +48,7 @@ scripts: pagina-como-funciona
   <tr><th>Prova de trabalho</th><td class="mono">sha256(desafio ‖ endereço ‖ nonce) com N bits zero no começo</td></tr>
   <tr><th>Peso de uma share</th><td>2<sup>(dificuldade − mínimo)</sup>: shares mais difíceis valem mais, então máquinas rápidas mandam menos pedidos</td></tr>
   <tr><th>Total até o bloco n</th><td class="mono">10.000.000.000 × (1 − 2<sup>−n / 1.051.200</sup>)</td></tr>
-  <tr><th>Dificuldade mínima</th><td>16 bits zero. A dificuldade de cada endereço (<span class="mono">t</span>) é calculada pelo histórico dele, mirando umas 15 shares por minuto, e aparece em <span class="mono">/api/estado?conta=0x…</span></td></tr>
+  <tr><th>Dificuldade mínima</th><td>16 bits zero. A dificuldade de cada endereço (<span class="mono">t</span>) é calculada pelo histórico dele, mirando umas 15 shares por minuto. Desde 16/12/2026 às 23h30 (horário de Brasília), ela também cai em poucos minutos quando a máquina fica mais lenta ou para. Ela aparece em <span class="mono">/api/estado?conta=0x…</span></td></tr>
   <tr><th>Envio de shares</th><td>de 1 a 64 nonces por pedido; até 5.000 shares por endereço por minuto; até 120 pedidos por minuto por conexão (IP)</td></tr>
   <tr><th>Tolerância</th><td>shares do minuto que acabou ainda valem por <strong>10 segundos</strong> (para a internet lenta não fazer ninguém perder trabalho)</td></tr>
   <tr><th>Registro no contrato</th><td>a cada hora; cada registro vale 500 blocos (8h20) depois</td></tr>

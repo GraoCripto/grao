@@ -16,7 +16,7 @@ import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
 import { createPublicClient, http, parseAbi, parseAbiItem, verifyMessage } from 'viem';
 import { recompensaDoBloco, emissaoAte } from './curva.js';
 import { hashDoBloco, HASH_ZERO } from './hashbloco.js';
-import { compromissoDasShares, pesoDoTrabalho, tPeloHistorico, JANELA_HISTORICO } from './trabalho.js';
+import { compromissoDasShares, pesoDoTrabalho, tDoMinuto, JANELA_HISTORICO } from './trabalho.js';
 
 const EVENTOS = {
   Proposto: parseAbiItem('event Proposto(uint64 indexed epoca, uint64 blocos, uint256 distribuido, bytes32 raiz, bytes32 hashBloco, uint64 validaEm)'),
@@ -36,6 +36,7 @@ const raizDe = (saldos) => (saldos.length ? StandardMerkleTree.of(saldos.map(([c
 const big = (v) => BigInt(v);
 // até 0,000005 GRAO por bloco: alguns passos do último dígito de Math.pow (cada passo dá 0,00000128 GRAO)
 const TOLERANCIA_CURVA = 5_000_000_000_000n;
+const PEDIDOS_POR_MINUTO = 80;
 
 /**
  * @param {{api:string, rpc:string, desdeBloco?:string|bigint, aoProgresso?:(texto:string)=>void, buscar?:typeof fetch}} op
@@ -44,7 +45,29 @@ const TOLERANCIA_CURVA = 5_000_000_000_000n;
 export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, buscar = globalThis.fetch }) {
   api = api.replace(/\/$/, '');
   const problemas = [], avisos = [];
-  const json = async (caminho) => { const r = await buscar(api + caminho); if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`); return r.json(); };
+  // o servidor aceita 120 pedidos por minuto por conexão. Aqui vão no máximo 80, para sobrar para quem está
+  // minerando na mesma internet; se mesmo assim ele pedir para esperar (429), espera e tenta de novo
+  const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const pedidos = []; // horário dos últimos pedidos
+  const json = async (caminho) => {
+    for (let tentativa = 1; ; tentativa++) {
+      while (pedidos.length && pedidos[0] <= Date.now() - 60_000) pedidos.shift();
+      if (pedidos.length >= PEDIDOS_POR_MINUTO) {
+        aoProgresso('pausa curta para respeitar o limite de pedidos do servidor');
+        await dormir(pedidos[0] + 60_000 - Date.now() + 50);
+        pedidos.shift();
+      }
+      pedidos.push(Date.now());
+      const r = await buscar(api + caminho);
+      if (r.status === 429 && tentativa < 8) {
+        aoProgresso('o servidor pediu para esperar; a conferência continua sozinha em instantes');
+        await dormir(20_000);
+        continue;
+      }
+      if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`);
+      return r.json();
+    }
+  };
 
   // ---- 1. a rede
   const estado = await json('/api/estado');
@@ -133,6 +156,8 @@ export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, b
   let somaRecompensas = 0n, somaEstourou = false; const arredondados = [];
   const historico = new Map(); // conta -> [[minuto, peso]] em ordem de bloco: para refazer o `t` dado pelo servidor
   const dificMin = Number(estado.dificMin);
+  // se o servidor mentir sobre este minuto, os `t` dos blocos deixam de bater e aparecem como problema
+  const quedaDesde = Number.isInteger(estado.dificQuedaDesde) ? estado.dificQuedaDesde : null;
   for (let i = 0; i < blocos.length; i++) {
     const [numero, minuto, desafio, recompensa, hash, trabalho, compromisso, shares] = blocos[i];
     if (numero !== i + 1) { problemas.push(`faltou o bloco ${i + 1}`); break; }
@@ -175,13 +200,13 @@ export async function conferir({ api, rpc, desdeBloco, aoProgresso = () => {}, b
     for (const [conta, t, nonces] of shares) {
       // o `t` tem que ser o que o servidor daria pelo histórico público do endereço
       const h = historico.get(conta) || [];
-      const pesos = [];
-      for (let k = h.length - 1; k >= 0 && pesos.length < JANELA_HISTORICO.blocos; k--) {
+      const recentes = [];
+      for (let k = h.length - 1; k >= 0 && recentes.length < JANELA_HISTORICO.blocos; k--) {
         const [m, p] = h[k];
-        if (m >= minuto - JANELA_HISTORICO.de && m <= minuto - JANELA_HISTORICO.ate) pesos.push(p);
+        if (m >= minuto - JANELA_HISTORICO.de && m <= minuto - JANELA_HISTORICO.ate) recentes.push([m, p]);
         else if (m < minuto - JANELA_HISTORICO.de) break;
       }
-      const tCerto = tPeloHistorico(dificMin, pesos);
+      const tCerto = tDoMinuto({ dificMin, minuto, recentes, quedaDesde });
       if (t !== tCerto) problemas.push(`bloco ${numero}: ${conta} minerou com t=${t}, mas o histórico dá t=${tCerto}`);
       const r = pesoDoTrabalho({ desafio, conta, t, nonces, dificMin });
       if (r.erro) problemas.push(`bloco ${numero}: share de ${conta} inválida (${r.erro})`);

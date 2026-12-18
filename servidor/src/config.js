@@ -14,6 +14,9 @@ export const config = {
   segredo: obrigatorio('SEGREDO'), // semente dos desafios; nunca publicar
   inicio: Number(obrigatorio('INICIO')), // unix (s), igual ao `inicio` do contrato
   dificMin: Number(env.DIFIC_MIN || 16), // bits mínimos de uma share
+  // minuto em que começa a queda rápida da dificuldade (comum/trabalho.js). Sem a variável: regra antiga.
+  // Escolher sempre um minuto no futuro e não mudar depois: a conferência refaz todos os blocos com ele.
+  quedaDesde: env.DIFIC_QUEDA_DESDE ? Number(env.DIFIC_QUEDA_DESDE) : null,
   graca: Number(env.GRACA_S || 10), // segundos para aceitar shares do minuto que acabou
   rpc: env.RPC_URL || '',
   // a RPC pública oficial da Base (mainnet.base.org) recusa eth_getLogs; os eventos vêm de outra RPC
@@ -33,3 +36,4 @@ export const config = {
   siteDir: env.SITE_DIR || '', // em produção o nginx serve o site; localmente o próprio servidor serve
   limitePorMinuto: Number(env.LIMITE_POR_MINUTO || 120), // pedidos por IP por minuto
 };
+if (config.quedaDesde !== null && !Number.isInteger(config.quedaDesde)) throw new Error('DIFIC_QUEDA_DESDE precisa ser um número inteiro de minuto');
