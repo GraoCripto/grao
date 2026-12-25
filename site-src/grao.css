@@ -917,3 +917,17 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 @media (prefers-color-scheme: dark) { .tr-aviso { background: #3a2a0c; color: #ffd98a; border-color: #7a5a1c; } }
 #tr-entendi-caixa.oculto { display: none !important; }
 .tr-campo input[type="text"]:focus { outline: none; }
+
+/* gráfico do preço da pool (Trocar) */
+.pg-caixa h2 { margin-top: 0; }
+.pg-caixa h3 { margin: 18px 0 4px; }
+.pg-resumo { margin: 4px 0 10px; font-size: 1.05rem; }
+.pg-resumo strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.pg-grafico svg { display: block; width: 100%; height: auto; }
+.pg-grafico text { fill: var(--suave); font-size: 11px; font-family: inherit; font-variant-numeric: tabular-nums; }
+.pg-grafico .pg-guia { stroke: var(--borda); }
+.pg-grafico .pg-linha { fill: none; stroke: var(--ouro); stroke-width: 2.5; stroke-linejoin: round; }
+.pg-grafico .pg-ponto { stroke: var(--cartao); stroke-width: 2; }
+.pg-grafico .pg-ponto.compra { fill: var(--verde); }
+.pg-grafico .pg-ponto.venda { fill: var(--vermelho); }
+.pg-grafico .pg-agora { fill: var(--ouro); }

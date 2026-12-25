@@ -2,6 +2,7 @@
 // pessoa (window.ethereum). Cotação no V4Quoter, troca no Universal Router (ver comum/troca.js).
 import { createPublicClient, custom, http, formatEther, parseUnits } from 'viem';
 import { $, estado, formatarGrao, curto, t, EN, LOCALE, RPC_PUBLICA, exploradorTx } from './util.js';
+import { iniciarGraficoPool } from './grafico-pool.js';
 import { UNISWAP, cotar, minimoCom, txTroca, passosVenda, precoAtual, abiErc20 } from '../../comum/troca.js';
 
 const REDES = {
@@ -281,6 +282,7 @@ async function iniciar() {
   desenharLado();
   botoes();
   atualizarPrecoPool();
+  iniciarGraficoPool(e.chainId);
 }
 
 iniciar().catch((err) => st(err.message));

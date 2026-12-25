@@ -46,6 +46,19 @@ scripts: pagina-trocar
   <p class="dica">Precisa de alguns centavos de ETH na rede Base para a taxa da transação. A pool ainda é pequena: trocas grandes mudam muito o preço. A página mostra antes quanto você recebe, e a troca é recusada pela rede (sem perder nada além da taxa) se o preço piorar mais que a tolerância.</p>
 </section>
 
+<section class="cartao pg-caixa oculto" id="pg-caixa" style="margin-top:14px" aria-labelledby="pg-titulo">
+  <h2 id="pg-titulo">Preço da pool</h2>
+  <p class="pg-resumo"><span class="suave">1 milhão de GRAO:</span> <strong id="pg-preco">—</strong> <span id="pg-variacao"></span></p>
+  <div id="pg-grafico" class="pg-grafico"></div>
+  <p class="dica" id="pg-nota"></p>
+  <h3>Últimas trocas</h3>
+  <div class="tabela-rola"><table>
+    <thead><tr><th>Quando</th><th>Tipo</th><th class="dir">GRAO</th><th class="dir">ETH</th><th class="dir">1 milhão depois</th><th></th></tr></thead>
+    <tbody id="pg-lista"></tbody>
+  </table></div>
+  <p class="suave"><span id="pg-total"></span> Todas as movimentações estão no <a href="/livro">Livro</a>. Também no <a id="pg-gecko" rel="noopener" href="https://www.geckoterminal.com/">GeckoTerminal</a>.</p>
+</section>
+
 <details class="cartao" style="margin-top:14px">
   <summary>Como funciona e quais contratos são usados</summary>
   <ul class="suave">

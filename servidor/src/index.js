@@ -17,6 +17,7 @@ import { resumoApelidos, moderarApelido } from './apelidos.js';
 import { acompanharSaques, resumoSaques } from './saques.js';
 import { acompanharLivro, resumoLivro } from './livro.js';
 import { mercado } from './mercado.js';
+import { completarPool, historicoPool } from './pool.js';
 import * as comunidade from './comunidade.js';
 import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
@@ -435,6 +436,7 @@ const servidor = http.createServer(async (req, res) => {
       }
     }
 
+    if (req.method === 'GET' && p === '/api/pool') return responder(res, 200, await historicoPool(), { 'cache-control': 'public, max-age=30' });
     if (req.method === 'GET' && p === '/api/mercado') return responder(res, 200, await mercado(), { 'cache-control': 'public, max-age=30' });
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/conta\/(0x[0-9a-fA-F]{40})$/))) {
@@ -596,6 +598,7 @@ async function rotinaPagamentos() {
     const l = await acompanharLivro();
     if (l) console.log(`${l} movimentação(ões) nova(s) no livro`);
   } catch (e) { console.error('erro ao ler o livro:', motivo(e)); }
+  try { await completarPool(); } catch (e) { console.error('erro ao ler o histórico da pool:', motivo(e)); }
   try {
     for (const m of await processarMensagens()) console.log(`mensagem no bloco ${m.bloco}: ${JSON.stringify(m.texto)} (tx ${m.tx})`);
   } catch (e) { console.error('erro ao processar mensagens:', e.shortMessage || e.message); }

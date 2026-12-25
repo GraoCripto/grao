@@ -25,6 +25,7 @@ import './apelidos.js';
 const leitor = config.rpcEventos && config.rpcEventos !== config.rpc
   ? createPublicClient({ transport: http(config.rpcEventos) })
   : leitorPadrao;
+export { leitor as leitorEventos };
 
 const TRANSFER = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
 const SWAP = parseAbiItem('event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)');

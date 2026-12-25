@@ -46,6 +46,19 @@ scripts: pagina-trocar
   <p class="dica">You need a few cents of ETH on Base for the transaction fee. The pool is still small: large swaps move the price a lot. The page shows beforehand how much you get, and the network rejects the swap (you lose nothing but the fee) if the price gets worse than the tolerance.</p>
 </section>
 
+<section class="cartao pg-caixa oculto" id="pg-caixa" style="margin-top:14px" aria-labelledby="pg-titulo">
+  <h2 id="pg-titulo">Pool price</h2>
+  <p class="pg-resumo"><span class="suave">1 million GRAO:</span> <strong id="pg-preco">—</strong> <span id="pg-variacao"></span></p>
+  <div id="pg-grafico" class="pg-grafico"></div>
+  <p class="dica" id="pg-nota"></p>
+  <h3>Latest swaps</h3>
+  <div class="tabela-rola"><table>
+    <thead><tr><th>When</th><th>Type</th><th class="dir">GRAO</th><th class="dir">ETH</th><th class="dir">1 million after</th><th></th></tr></thead>
+    <tbody id="pg-lista"></tbody>
+  </table></div>
+  <p class="suave"><span id="pg-total"></span> Every movement is in the <a href="/en/livro">Ledger</a>. Also on <a id="pg-gecko" rel="noopener" href="https://www.geckoterminal.com/">GeckoTerminal</a>.</p>
+</section>
+
 <details class="cartao" style="margin-top:14px">
   <summary>How it works and which contracts are used</summary>
   <ul class="suave">
