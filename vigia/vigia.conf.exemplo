@@ -8,3 +8,5 @@ INTERVALO_S=60
 ETH_MINIMO=0.0002
 GUARDIAO_ESPERADO=0x17cB4Bef9d7876A0764c6f278e0743b453834E77
 GUARDIAO_CHAVE=chaves/guardiao-base.key
+# Optional: public state file of the external watcher (vigia-fora/); alerts if it stops.
+#FORA_URL=https://raw.githubusercontent.com/GraoCripto/vigia/main/dados/estado.json

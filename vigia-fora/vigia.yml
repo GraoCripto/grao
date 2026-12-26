@@ -1,0 +1,42 @@
+# Vigia de fora do Grão. Roda nos computadores do GitHub, longe do servidor. Não tem chave nenhuma:
+# só o nome do canal de avisos, guardado em Settings → Secrets → Actions (NTFY_TOPICO).
+name: Vigia
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write # só para gravar dados/estado.json neste repositório
+concurrency: vigia
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: vigia-nenhum
+          restore-keys: vigia-
+      - name: Conferir e avisar
+        id: vigia
+        env:
+          NTFY_TOPICO: ${{ secrets.NTFY_TOPICO }}
+        run: node vigia-fora.mjs
+      - uses: actions/cache/save@v4
+        if: always() && steps.vigia.outputs.completa == 'sim'
+        with:
+          path: cache
+          key: vigia-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Guardar o estado
+        if: always()
+        run: |
+          git config user.name vigia
+          git config user.email vigia@users.noreply.github.com
+          git add dados
+          git diff --cached --quiet || git commit -q -m "estado"
+          git push -q

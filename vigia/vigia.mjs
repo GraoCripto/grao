@@ -10,7 +10,9 @@
 //   - cancelamento de registro e registro suspeito que chegou a valer;
 //   - saque acima do saldo da conta no registro público;
 //   - pouco ETH no publicador (os registros param);
-//   - servidor sem responder.
+//   - servidor sem responder;
+//   - vigia de fora (vigia-fora/, no GitHub) sem dar sinal. Os dois se vigiam: este grava BATIDA, que o
+//     nginx mostra em /vigia.json, e o de fora avisa se ela envelhecer.
 // Lê a rede por uma RPC pública e o servidor pela API local e pelos arquivos de registro (só leitura).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,6 +36,11 @@ const ETH_MINIMO = Number(env.ETH_MINIMO || 0.0002);
 const ESPERA_REGISTRO_S = Number(env.ESPERA_REGISTRO_S || 10 * 60); // tempo para o arquivo público aparecer depois do evento
 const REPETIR_ALERTA_S = 6 * 3600; // alerta de situação que continua: repete a cada 6 h
 const LOTE_BLOCOS = 2000n;
+// sem estado guardado, volta uns 13 h na rede: pega tudo o que ainda pode estar esperando na fila (8 h 20)
+const VOLTAR_BLOCOS = BigInt(env.VOLTAR_BLOCOS || 250_000);
+const BATIDA = env.BATIDA || ''; // arquivo do sinal de vida
+const FORA_URL = env.FORA_URL || ''; // estado público do vigia de fora
+const FORA_PARADO_S = Number(env.FORA_PARADO_S || 3 * 3600);
 
 const rede = createPublicClient({ transport: http(env.RPC, { timeout: 20_000, retryCount: 2 }) });
 // chave do guardião (arquivo montado só leitura). Sem ela o vigia só avisa.
@@ -120,7 +127,7 @@ async function cancelarSozinho(p, certeza) {
 
 // ---- estado persistente (último bloco lido, publicações esperando conferência, alertas enviados)
 let est = { ultimoBloco: null, pendentes: [], propostas: [], alertas: {}, falhasApi: 0 };
-try { est = { ...est, ...JSON.parse(fs.readFileSync(ESTADO, 'utf8')) }; } catch {}
+try { est = { ...est, ...JSON.parse(fs.readFileSync(ESTADO, 'utf8')) }; } catch (e) { console.error('começando sem estado guardado:', e.message); }
 const salvar = () => { fs.writeFileSync(ESTADO + '.tmp', JSON.stringify(est, null, 1)); fs.renameSync(ESTADO + '.tmp', ESTADO); };
 const agora = () => Math.floor(Date.now() / 1000);
 
@@ -131,7 +138,8 @@ async function alertar(chave, titulo, texto, prioridade = 'high', repetirS = REP
   console.log(`ALERTA [${prioridade}] ${titulo}: ${texto}`);
   if (!NTFY) return;
   try {
-    await fetch(NTFY, { method: 'POST', body: texto, headers: { Title: `Grao: ${titulo}`, Priority: prioridade, Tags: 'warning' }, signal: AbortSignal.timeout(20_000) });
+    const r = await fetch(NTFY, { method: 'POST', body: texto, headers: { Title: `Grao: ${titulo}`, Priority: prioridade, Tags: 'warning' }, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status); // recusado não conta como avisado: tenta de novo na próxima rodada
   } catch (e) { console.error('ntfy falhou:', e.message); delete est.alertas[chave]; }
 }
 const resolvido = (chave) => { delete est.alertas[chave]; };
@@ -188,7 +196,7 @@ async function rodada() {
 
   // 2) eventos novos
   const fim = await rede.getBlockNumber();
-  if (est.ultimoBloco === null) est.ultimoBloco = fim.toString(); // primeira vez: começa daqui (o histórico já foi auditado)
+  if (est.ultimoBloco === null) est.ultimoBloco = (fim > VOLTAR_BLOCOS ? fim - VOLTAR_BLOCOS : 0n).toString();
   let de = BigInt(est.ultimoBloco) + 1n;
   let lote = LOTE_BLOCOS;
   while (de <= fim) {
@@ -269,10 +277,29 @@ async function rodada() {
   const eth = Number(formatEther(await rede.getBalance({ address: PUBLICADOR })));
   if (eth < ETH_MINIMO) await alertar('eth', 'publicador com pouco ETH', `o publicador ${PUBLICADOR} tem ${eth.toFixed(6)} ETH na Base; cada registro gasta ~0,000008. Mande um pouco de ETH (Base) para ele.`, 'default');
   else resolvido('eth');
+  let prontoParaCancelar = false;
   if (contaGuardiao) {
     const ethG = Number(formatEther(await rede.getBalance({ address: contaGuardiao.address })));
     if (ethG < ETH_MINIMO_GUARDIAO) await alertar('eth-guardiao', 'guardião com pouco ETH', `o guardião automático ${contaGuardiao.address} tem ${ethG.toFixed(6)} ETH na Base: sem ETH ele não consegue cancelar sozinho. Mande um pouco de ETH (Base) para ele.`, 'high');
     else resolvido('eth-guardiao');
+    prontoParaCancelar = ethG >= ETH_MINIMO_GUARDIAO && getAddress(guardiao) === contaGuardiao.address;
+  }
+
+  // 6) o vigia de fora está vivo?
+  if (FORA_URL && agora() - (est.foraVistoEm || 0) >= 600) {
+    est.foraVistoEm = agora();
+    let em = 0, porque = '';
+    try { const r = await fetch(FORA_URL, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error('HTTP ' + r.status); em = Number((await r.json()).em) || 0; } catch (e) { porque = e.message; }
+    if (em) est.foraEm = em;
+    est.foraEm ??= agora(); // nunca leu: conta o tempo a partir de agora
+    if (agora() - est.foraEm > FORA_PARADO_S) await alertar('fora', 'vigia de fora parado', `o vigia que roda no GitHub não dá sinal há ${((agora() - est.foraEm) / 3600).toFixed(1)} h${porque ? ` (${porque})` : ''}. Abra github.com/GraoCripto/vigia, aba Actions, e veja se está ligado.`, 'high', 24 * 3600);
+    else resolvido('fora');
+  }
+
+  // sinal de vida: só depois de uma rodada inteira sem erro
+  if (BATIDA) {
+    fs.writeFileSync(BATIDA + '.tmp', JSON.stringify({ em: agora(), blocoDaRede: fim.toString(), registroEmVigor: Number(epocaEmVigor), cancelaSozinho: prontoParaCancelar }) + '\n');
+    fs.renameSync(BATIDA + '.tmp', BATIDA);
   }
 }
 
