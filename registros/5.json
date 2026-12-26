@@ -1,0 +1,152 @@
+{
+ "formato": "grao-registro-v2",
+ "explicacao": "Lista de quem tem direito a sacar quanto GRAO (em unidades de 10^-18), acumulado desde o início. A raiz de Merkle destes saldos (StandardMerkleTree, folhas [address, uint256]) é a gravada no contrato.",
+ "chainId": 8453,
+ "contrato": "0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade",
+ "registro": 5,
+ "blocos": 941,
+ "distribuido": "6202903180092799999998299",
+ "raiz": "0x2980aea1fbeb86de9ef5f8208158adde84acc78e57e879c685fc17b219b08adb",
+ "hashBloco": "0x11ea2b07b90b32586eaff8c2b18e5f26ab7b183d0217365499106f23d82454e5",
+ "tx": "0x7b11ec20ccb01fb2a4a51ff5edbf946405c687f43bd3fa5367bb1ef6c69250a0",
+ "criadoEm": 1796637637,
+ "validaEm": 1796667633,
+ "saldos": [
+  [
+   "0x114c824ea4d731bc0aeb91a995ba8c472fdd2851",
+   "9019156771531788010889"
+  ],
+  [
+   "0x14909f6dc06ffe3f6f595f5970ae2a238d309cae",
+   "52713176969739772015"
+  ],
+  [
+   "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+   "1362324366311092186453195"
+  ],
+  [
+   "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+   "26442466270920302778203"
+  ],
+  [
+   "0x7025b300ceb16801b9708873f91bb85b9d38937f",
+   "1059323121576982152912"
+  ],
+  [
+   "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+   "1758019165153913131863172"
+  ],
+  [
+   "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+   "1240771763959514346222260"
+  ],
+  [
+   "0x9593638af316a341e781c288c1edd9871d91c00a",
+   "593430309887360000000000"
+  ],
+  [
+   "0xc2a2e2e8351d58cef17aa3d53ea605d90797421b",
+   "581835766044107275537"
+  ],
+  [
+   "0xc8faafd9fca7c7fdee9cacc08989af0f41fc3a69",
+   "2485342435984359203"
+  ],
+  [
+   "0xd854bfe0c5ce10b0093e29d3f40a6308780bb6a0",
+   "13485212946364356083"
+  ],
+  [
+   "0xe87b833d328376ee8353a08b4968148e147bebdf",
+   "36952577704240126436411"
+  ],
+  [
+   "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+   "5826776244284068726546"
+  ],
+  [
+   "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+   "1168393899779675864467933"
+  ],
+  [
+   "0xfa469a8a78df0f39ffa090aca88855f904027c52",
+   "12855390295007123940"
+  ]
+ ],
+ "diario": [
+  {
+   "t": "vinculo",
+   "conta": "0x974364791b768ef7822e0b7e55af177682c54b57",
+   "destino": "0xc2a2e2e8351d58cef17aa3d53ea605d90797421b",
+   "ordem": 1,
+   "mensagem": "Grão: enviar o GRAO minerado por 0x974364791b768ef7822e0b7e55af177682c54b57 para 0xc2a2e2e8351d58cef17aa3d53ea605d90797421b (vínculo nº 1)",
+   "assinatura": "0x3bc7f4a005d4f5ddb07169c18c50e12adae5a858facc6480e736174d5beb8a7f48545f01175ef3e079b0eb584052f1aa666cecbded79530043b72e296e79494b1b"
+  },
+  {
+   "t": "atribuicao",
+   "ate": 941,
+   "linhas": [
+    [
+     "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+     "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+     "104001298019402124986091"
+    ],
+    [
+     "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+     "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+     "81445676822160136301994"
+    ],
+    [
+     "0x114c824ea4d731bc0aeb91a995ba8c472fdd2851",
+     "0x114c824ea4d731bc0aeb91a995ba8c472fdd2851",
+     "5051906663214516521016"
+    ],
+    [
+     "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+     "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+     "1013288692864401059855960"
+    ],
+    [
+     "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+     "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+     "848885419326465358431"
+    ],
+    [
+     "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+     "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+     "3669393358625708940123"
+    ],
+    [
+     "0xe87b833d328376ee8353a08b4968148e147bebdf",
+     "0xe87b833d328376ee8353a08b4968148e147bebdf",
+     "20770480442402847840503"
+    ],
+    [
+     "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+     "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+     "1538402107512185677079951"
+    ],
+    [
+     "0xd854bfe0c5ce10b0093e29d3f40a6308780bb6a0",
+     "0xd854bfe0c5ce10b0093e29d3f40a6308780bb6a0",
+     "13485212946364356083"
+    ],
+    [
+     "0x974364791b768ef7822e0b7e55af177682c54b57",
+     "0xc2a2e2e8351d58cef17aa3d53ea605d90797421b",
+     "581835766044107275537"
+    ],
+    [
+     "0xfa469a8a78df0f39ffa090aca88855f904027c52",
+     "0xfa469a8a78df0f39ffa090aca88855f904027c52",
+     "12855390295007123940"
+    ],
+    [
+     "0xc8faafd9fca7c7fdee9cacc08989af0f41fc3a69",
+     "0xc8faafd9fca7c7fdee9cacc08989af0f41fc3a69",
+     "2485342435984359203"
+    ]
+   ]
+  }
+ ]
+}

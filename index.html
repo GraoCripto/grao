@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grão — cópia de reserva</title>
+<meta name="description" content="Cópia de reserva do Grão (GRAO), fora do servidor: saque de emergência direto no contrato.">
+<style>
+:root { --fundo:#f6f7f9; --texto:#14202b; --suave:#5b6773; --cartao:#fff; --borda:#dde2e8; --verde:#0b7a55; }
+@media (prefers-color-scheme: dark) { :root { --fundo:#0f1419; --texto:#e6edf3; --suave:#9aa7b3; --cartao:#161d24; --borda:#2a333d; --verde:#4cc9a0; } }
+body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+main { max-width:720px; margin:0 auto; padding:32px 16px 48px; }
+h1 { font-size:1.6rem; margin:0 0 6px; } h2 { font-size:1.15rem; margin:28px 0 8px; }
+.suave { color:var(--suave); }
+.cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:16px 18px; margin:14px 0; }
+.botao { display:inline-block; background:var(--verde); color:#fff; text-decoration:none; padding:10px 16px; border-radius:10px; font-weight:600; }
+a { color:var(--verde); } li { margin:4px 0; } code { word-break:break-all; }
+</style>
+</head>
+<body>
+<main>
+<h1>Grão (GRAO) — cópia de reserva</h1>
+<p class="suave">Esta página fica no GitHub, fora do servidor do Grão. Ela existe para quando <a href="https://graocripto.com.br">graocripto.com.br</a> estiver fora do ar.</p>
+
+<div class="cartao">
+  <p><strong>O seu GRAO está seguro.</strong> O que já foi registrado fica no contrato, na rede Base, e não depende do servidor. Enquanto o servidor estiver fora, só a mineração fica parada: nenhum GRAO se perde, porque a recompensa é por bloco, não por hora.</p>
+  <p><a class="botao" href="saque-emergencia.html">Sacar direto pelo contrato</a></p>
+  <p class="suave">A página de saque acha sozinha o registro em vigor e confere tudo no contrato antes de sacar. Precisa de uma carteira (MetaMask ou outra) com um pouco de ETH na Base para a taxa.</p>
+</div>
+
+<h2>Links</h2>
+<ul>
+  <li>Contrato: <a href="https://basescan.org/address/0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade"><code>0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade</code></a></li>
+  <li>Arquivos de todos os registros: <a href="registros/indice.json">registros/</a></li>
+  <li>Código-fonte: <a href="https://github.com/GraoCripto/grao">github.com/GraoCripto/grao</a></li>
+</ul>
+<p class="suave">Atualizado em <span id="quando">—</span>.</p>
+
+<h2 lang="en">English</h2>
+<p lang="en" class="suave">This is Grão's backup page, hosted on GitHub outside the Grão server, for when graocripto.com.br is down. Your GRAO is safe: everything already recorded lives in the contract on Base. While the server is down only mining stops, and no GRAO is lost. <a href="saque-emergencia.html">Withdraw directly from the contract</a> (the page finds the current record by itself and checks everything against the contract; you need a wallet with a little ETH on Base for the fee).</p>
+</main>
+<script>
+fetch('registros/indice.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (i) {
+  document.getElementById('quando').textContent = new Date(i.atualizado * 1000).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (Brasília), registros até o #' + i.numeros[i.numeros.length - 1];
+}).catch(function () {});
+</script>
+</body>
+</html>
