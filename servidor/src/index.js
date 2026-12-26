@@ -171,6 +171,22 @@ function blocosParaConferir(de, ate) {
     b.compromisso || null, b.compromisso ? sharesPorBloco.get(b.numero) || [] : null]);
 }
 
+/** Manda a faixa aos poucos, 10 blocos por vez: com muitos mineradores, mil blocos juntos não cabem na memória. */
+async function mandarBlocos(res, de, ate) {
+  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=30', 'access-control-allow-origin': '*' });
+  let antes = '[';
+  for (let n = de; n <= ate && !res.destroyed; n += 10) {
+    const parte = blocosParaConferir(n, Math.min(ate, n + 9));
+    if (!parte.length) break;
+    const cheio = !res.write(antes + JSON.stringify(parte).slice(1, -1));
+    antes = ',';
+    // espera quem está baixando
+    if (cheio) await new Promise((ok) => { const fim = () => { res.off('drain', fim); res.off('close', fim); ok(); }; res.once('drain', fim); res.once('close', fim); });
+    await new Promise(setImmediate); // e, de qualquer jeito, atende os outros pedidos antes de continuar
+  }
+  res.end(antes === '[' ? '[]' : ']');
+}
+
 // Números do explorador (fase 3, item 7). O que vem da rede é lido no máximo a cada 60 s.
 const qSomaMinerado = db.prepare('SELECT total, reciclado FROM contas');
 const qQueimado = db.prepare('SELECT queimado, para_mineradores FROM pagamentos');
@@ -350,7 +366,9 @@ function servirArquivo(req, res, url) {
 
 
 const servidor = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  // endereço malformado ("//", por exemplo) faz new URL falhar: responde 400 em vez de derrubar o servidor
+  let url;
+  try { url = new URL(req.url, 'http://x'); } catch { return responder(res, 400, { erro: 'endereço inválido' }); }
   const ip = (req.socket.remoteAddress === '127.0.0.1' && req.headers['x-real-ip']) || req.socket.remoteAddress;
   try {
     if (req.method === 'OPTIONS') {
@@ -401,7 +419,7 @@ const servidor = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/conferir/blocos') {
       const de = Math.max(1, Number(url.searchParams.get('de')) || 1);
       const ate = Math.min(de + 999, Number(url.searchParams.get('ate')) || de + 999);
-      return responder(res, 200, blocosParaConferir(de, ate), { 'cache-control': 'public, max-age=30' });
+      return await mandarBlocos(res, de, ate);
     }
 
     if (req.method === 'GET' && p === '/api/desafios') {
@@ -641,5 +659,8 @@ conferirNaPartida().catch((e) => console.error('não deu para comparar o banco c
 servidor.listen(config.porta, config.host, () => {
   console.log(`Grão ouvindo em http://${config.host}:${config.porta} | início ${new Date(config.inicio * 1000).toISOString()} | publicação ${ativo ? 'ATIVA a cada ' + config.publicarACadaMin + ' min' : 'desligada'}`);
 });
+
+// uma promessa esquecida não pode parar a mineração: registra e segue
+process.on('unhandledRejection', (e) => console.error('erro não tratado:', e?.stack || e));
 
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { servidor.close(); db.close(); process.exit(0); });

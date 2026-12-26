@@ -49,6 +49,11 @@ caso('embrulhada com ref de outro texto: recusa', !!textoDaTransacao(real.input,
   const T = 'Embrulho sem zeros, ção 🌾';
   const dentro = dadosDaMensagem(T, G(10_000)).slice(2);
   const embrulho = (antes, depois) => '0x' + antes + dentro + depois;
+  { // muitas chamadas repetidas nos dados não podem ocupar o servidor
+    const ref = '0x' + '41'.repeat(32), cham = dadosDaMensagem('x', 1n).slice(2, 2 + 132 * 2) + ref.slice(2) + '42'.repeat(500), t0 = performance.now();
+    const lido = textoDaTransacao('0x' + '42'.repeat(10) + cham.repeat(180), ref);
+    caso('dados cheios de chamadas repetidas: recusa rápido', !!lido.erro && performance.now() - t0 < 800, performance.now() - t0);
+  }
   caso('embrulho com dados não-zero depois do texto: acha só o texto', textoDaTransacao(embrulho('ab'.repeat(77), 'ff'.repeat(5) + '41'.repeat(40)), refDaMensagem(T)).texto === T);
   caso('embrulho com zeros depois do texto: acha o texto', textoDaTransacao(embrulho('12'.repeat(100), '00'.repeat(20)), refDaMensagem(T)).texto === T);
   caso('embrulho sem o texto: sem-texto', textoDaTransacao('0x' + 'ab'.repeat(10) + dentro.slice(0, 164 * 2) + '00'.repeat(30), refDaMensagem(T)).erro === 'sem-texto');

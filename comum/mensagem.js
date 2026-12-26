@@ -99,14 +99,16 @@ const decodificar = new TextDecoder('utf-8', { fatal: true });
  * completa com zeros ou continua com outros dados), então testa cada tamanho possível e só
  * aceita o que bate exatamente com o ref — o ref amarra um único texto.
  */
+const MAX_CHAMADAS = 8; // um pagamento de verdade traz a chamada uma vez; muitas repetições só serviriam para ocupar o servidor
 function textoEmbrulhado(bytes, ref, regra) {
   const r = hexToBytes(String(ref));
-  let embrulhado = false;
+  let embrulhado = false, chamadas = 0;
   for (let i = 0; i + TAMANHO_CHAMADA < bytes.length; i++) {
     if (bytes[i] !== SELETOR[0] || bytes[i + 1] !== SELETOR[1] || bytes[i + 2] !== SELETOR[2] || bytes[i + 3] !== SELETOR[3]) continue;
     const fimRef = i + TAMANHO_CHAMADA;
     if (!r.every((b, k) => bytes[fimRef - 32 + k] === b)) continue;
     if (i > 0) embrulhado = true;
+    if (++chamadas > MAX_CHAMADAS) break;
     // o texto nunca tem o byte 0 (caractere de controle), então ele termina antes do primeiro 0
     let fim = fimRef;
     while (fim < bytes.length && bytes[fim] !== 0 && fim - fimRef < MAX_BYTES + 12) fim++; // + o "@<bloco>:" da frente
