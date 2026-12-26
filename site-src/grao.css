@@ -933,10 +933,11 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .pg-grafico .pg-agora { fill: var(--ouro); }
 
 /* Fazenda */
-.fz-dupla { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 18px; align-items: start; margin: 20px 0; }
+/* o jogo é mais largo que o texto da página: usa quase a tela toda */
+.fz-dupla { --larg: min(100vw - 48px, 1840px); display: grid; grid-template-columns: minmax(0, 1fr) clamp(372px, 25vw, 410px); gap: 18px; align-items: start; width: var(--larg); margin: 20px calc((100% - var(--larg)) / 2); }
 .fz-esq { min-width: 0; }
 .fz-moldura { position: relative; }
-#fz-cena { display: block; width: 100%; height: clamp(380px, 64vh, 560px); border-radius: var(--raio); border: 1px solid var(--borda); touch-action: none; cursor: grab; background: #7dbb45; }
+#fz-cena { display: block; width: 100%; height: clamp(420px, 100vh - 236px, 1000px); border-radius: var(--raio); border: 1px solid var(--borda); touch-action: none; cursor: grab; background: #7dbb45; }
 #fz-cena.mao { cursor: pointer; }
 #fz-cena.arrastando { cursor: grabbing; }
 .fz-zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
@@ -953,7 +954,7 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .fz-cores button { width: 29px; height: 29px; border-radius: 50%; border: 2px solid var(--borda); padding: 0; cursor: pointer; }
 .fz-cores button[aria-pressed=true] { outline: 3px solid var(--ouro); outline-offset: 2px; }
 .fz-pintar { display: flex; gap: 8px; }
-.fz-selo { position: absolute; top: 12px; left: 12px; background: #2a130bd9; color: #fff; padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+.fz-selo { position: absolute; bottom: 12px; left: 12px; background: #2a130bd9; color: #fff; padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; }
 .fz-selo:empty { display: none; }
 .fz-barra-acao { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-height: 58px; padding: 8px 0; }
 .fz-barra-acao .g-status { margin: 0; flex: 1 1 200px; }
@@ -964,7 +965,9 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .fz-numeros b { font-size: 1.35rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .fz-numeros span { color: var(--suave); font-size: .86rem; }
 .fz-numeros p { grid-column: 1 / -1; margin: 0; }
-.fz-painel { display: grid; gap: 14px; }
+.fz-painel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.fz-cabeca h1 { margin: 0 0 4px; font-size: clamp(1.6rem, 3vw, 2.1rem); }
+.fz-cabeca .lead { margin: 0; font-size: 1rem; }
 .fz-painel h2, .fz-painel h3, .fz-painel p { margin: 0; }
 .fz-painel h3 { font-size: 1rem; }
 .fz-painel .botoes { margin: 10px 0 0; }
@@ -1014,7 +1017,7 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 @keyframes fz-cisca { 50% { transform: rotate(9deg); } }
 .fz-cisca { animation: fz-cisca 1.1s infinite; transform-box: fill-box; transform-origin: 80% 90%; }
 @media (prefers-reduced-motion: reduce) { .fz-cisca { animation: none; } }
-@media (max-width: 860px) { .fz-dupla { grid-template-columns: minmax(0, 1fr); } .fz-vila { grid-template-columns: 90px minmax(0, 1fr); gap: 14px; } .fz-vila .fz-ico { width: 90px; } .fz-vila button { grid-column: 1 / -1; } }
+@media (max-width: 860px) { .fz-dupla { grid-template-columns: minmax(0, 1fr); width: auto; margin-inline: 0; } .fz-vila { grid-template-columns: 90px minmax(0, 1fr); gap: 14px; } .fz-vila .fz-ico { width: 90px; } .fz-vila button { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .fz-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Cápsula do tempo: o papel e o envelope têm as próprias cores nos dois temas */
@@ -1061,7 +1064,7 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .fz-ficha { align-content: start; }
 .fz-trilho { margin: 10px 0; }
 .cp-impresso + .botoes { justify-content: center; }
-@media (max-width: 480px) { .fz-abas button { font-size: .86rem; } #fz-cena { height: 60vh; } .fz-tudo button.botao { font-size: .86rem; } .fz-barra-acao .segmentos button { padding-inline: 9px; font-size: .86rem; } }
+@media (max-width: 480px) { .fz-abas button { font-size: .86rem; } #fz-cena { height: 66vh; } .fz-moldura { margin-inline: -8px; } .fz-tudo button.botao { font-size: .86rem; } .fz-barra-acao .segmentos button { padding-inline: 9px; font-size: .86rem; } }
 .pg-janela { border: 0; border-radius: 18px; padding: 22px; width: min(440px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; background: var(--cartao); color: var(--texto); box-shadow: 0 20px 60px #0006; }
 .pg-janela::backdrop { background: #0a0f1ea6; }
 .pg-janela h2 { margin: 0 0 6px; font-size: 1.2rem; line-height: 1.35; }
@@ -1072,3 +1075,19 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 #pg-cancelar { margin-top: 14px; }
 .pg-aviso { display: grid; gap: 6px; justify-items: start; border: 2px solid var(--verde, #0b8457); border-radius: 12px; padding: 14px; background: var(--cartao); margin: 10px 0; }
 .pg-aviso p { margin: 0; font-size: .92rem; }
+/* Fazenda em tela cheia: o mapa ocupa tudo o que sobra */
+.fz-sem-rolar { overflow: hidden; }
+.fz-dupla.cheia { position: fixed; inset: 0; z-index: 50; width: auto; margin: 0; padding: 12px; gap: 12px; background: var(--fundo); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.cheia .fz-esq { position: static; display: flex; flex-direction: column; min-height: 0; }
+.cheia .fz-moldura { flex: 1; min-height: 0; margin: 0; }
+.cheia #fz-cena { position: absolute; inset: 0; height: 100%; }
+.cheia .fz-painel { overflow: auto; overscroll-behavior: contain; align-content: start; padding-bottom: 84px; }
+.cheia .fz-barra-acao { min-height: 0; }
+.cheia .fz-numeros p { display: none; }
+@media (max-width: 860px) {
+  .fz-dupla.cheia { padding: 8px; gap: 8px; grid-template-rows: minmax(0, 1fr) 34%; }
+  .cheia .fz-numeros { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .cheia .fz-numeros b { font-size: 1rem; }
+  .cheia .fz-numeros span { font-size: .72rem; }
+  .cheia .fz-painel { padding: 12px 12px 76px; }
+}

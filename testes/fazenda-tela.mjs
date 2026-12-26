@@ -134,6 +134,21 @@ async function fazenda() {
   const g = await navegador({ local: '11' });
   await g.goto(SITE + '/fazenda'); await g.waitForTimeout(1100); /* o servidor não aceita duas entradas no mesmo segundo */ await g.click('#entrar-local'); await g.waitForSelector('[data-aba]'); await g.waitForTimeout(900);
   await foto(g, 'fazenda-claro'); caso('fazenda-claro: cabe na tela', await cabe(g));
+  { // mapa grande e tela cheia
+    const cena = () => g.locator('#fz-cena').boundingBox();
+    for (const [w, h, minimo] of [[1280, 720, 0.6], [1536, 760, 0.65], [1920, 1000, 0.7]]) {
+      await g.setViewportSize({ width: w, height: h }); await g.waitForTimeout(300);
+      const m = await cena(); caso(`mapa grande em ${w}×${h}`, m.width >= w * minimo && m.height >= h * 0.6 && await cabe(g), JSON.stringify(m));
+      caso(`painel sem nada cortado em ${w}`, await g.evaluate(() => { const c = document.querySelector('#fz-painel').getBoundingClientRect(); return [...document.querySelectorAll('#fz-painel *')].every((x) => x.getBoundingClientRect().right <= c.right); }));
+      await g.locator('#fz-jogo').scrollIntoViewIfNeeded(); await g.evaluate(() => scrollTo(0, document.querySelector('#fz-jogo').getBoundingClientRect().top + scrollY - 76)); await g.click('#fz-ver'); await g.click('#fz-ver'); await g.waitForTimeout(300); await g.screenshot({ path: `/s/faz-grande-${w}.png` });
+    }
+    await g.setViewportSize({ width: 1536, height: 760 }); await g.click('#fz-cheia'); await g.waitForTimeout(500);
+    const m = await cena(); caso('tela cheia: o mapa ocupa quase tudo', m.width > 1080 && m.height > 540, JSON.stringify(m)); await g.screenshot({ path: '/s/faz-cheia.png' });
+    await g.keyboard.press('Escape'); caso('Esc sai da tela cheia', await g.evaluate(() => !document.querySelector('.cheia') && getComputedStyle(document.documentElement).overflow !== 'hidden'));
+    await g.setViewportSize({ width: 390, height: 844 }); await g.waitForTimeout(300); caso('no celular cabe na largura', await cabe(g)); await g.evaluate(() => scrollTo(0, document.querySelector('#fz-jogo').getBoundingClientRect().top + scrollY - 70)); await g.screenshot({ path: '/s/faz-cel.png' });
+    await g.click('#fz-cheia'); await g.waitForTimeout(500); const c = await cena(); caso('tela cheia no celular', c.width > 365 && c.height > 330, JSON.stringify(c)); await g.screenshot({ path: '/s/faz-cel-cheia.png' }); await g.click('#fz-cheia');
+    await g.setViewportSize({ width: 1280, height: 900 }); await g.waitForTimeout(300); await g.click('#fz-ver'); await g.click('#fz-ver');
+  }
   await g.click('#fz-ver'); await g.waitForTimeout(400); await g.locator('#fz-cena').screenshot({ path: '/s/fazenda-toda.png' });
   await g.click('#fz-tudo-colher'); await espera(g, '#fz-recado', 'Colheu \\d+ sacas'); await g.waitForTimeout(250); await g.locator('#fz-cena').screenshot({ path: '/s/fazenda-colheu.png' });
   await g.click('#fz-ver-vila'); await g.waitForTimeout(500); await g.locator('#fz-cena').screenshot({ path: '/s/vila-ponte.png' }); await g.click('#fz-ver'); await g.click('#fz-ver');

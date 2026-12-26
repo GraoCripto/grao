@@ -180,7 +180,19 @@ $('fz-ver-vila').onclick = () => mapa.verVila();
 $('fz-vila-mapa').onclick = () => { mapa.verVila(); verMapa(); };
 let inteira = false;
 $('fz-ver').onclick = () => { inteira = !inteira; mapa.enquadrar(inteira); };
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && M && modo !== 'cuidar') usar('cuidar'); });
+// tela cheia: o jogo cobre a página inteira (sem usar a tela cheia do navegador, que o iPhone não tem)
+function telaCheia(sim) {
+  const era = $('fz-jogo').classList.contains('cheia'); if (era === sim) return;
+  $('fz-jogo').classList.toggle('cheia', sim); document.documentElement.classList.toggle('fz-sem-rolar', sim);
+  const b = $('fz-cheia'), nome = sim ? t('Sair da tela cheia', 'Exit full screen') : t('Tela cheia', 'Full screen');
+  b.setAttribute('aria-pressed', String(sim)); b.setAttribute('aria-label', nome); b.title = nome;
+  requestAnimationFrame(() => requestAnimationFrame(() => mapa.enquadrar(inteira = false)));
+}
+$('fz-cheia').onclick = () => telaCheia(!$('fz-jogo').classList.contains('cheia'));
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (M && modo !== 'cuidar') usar('cuidar'); else telaCheia(false);
+});
 
 const verMapa = () => $('fz-cena').scrollIntoView({ block: 'center' });
 async function visitar(conta) {

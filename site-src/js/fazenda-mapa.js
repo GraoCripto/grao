@@ -211,7 +211,7 @@ export function criarMapa(tela, { aoTocar, aoMirar }) {
   function aproximar(k, px = larg / 2, py = alt / 2) { const n = Math.max(0.16, Math.min(1.7, z * k)); ox = px - (px - ox) * n / z; oy = py - (py - oy) * n / z; z = n; prender(); }
   function centrar(x, y, novo = z) { z = novo; const [a, b] = ponto(x, y); ox = larg / 2 - a * z; oy = alt / 2 - b * z; prender(); }
   /** Enquadra a sede (ou tudo, com `tudo`). */
-  function enquadrar(tudo = false) { if (!e) return; const F = tudo ? R.FAIXA : 0, l = e.T + F; centrar((e.T - F) / 2, (e.T - F) / 2, Math.max(0.16, Math.min(1.1, tudo ? Math.min(larg / (l * 104), alt / (l * 54)) : Math.max(larg < 600 ? 0.42 : 0.5, Math.min(larg / (l * 100), alt / (l * 50)))))); }
+  function enquadrar(tudo = false) { if (!e) return; const F = tudo ? R.FAIXA : 0, l = e.T + F; centrar((e.T - F) / 2, (e.T - F) / 2, Math.max(0.16, Math.min(1.5, tudo ? Math.min(larg / (l * 104), alt / (l * 54)) : Math.max(larg < 600 ? 0.42 : 0.5, Math.min(larg / (l * 100), alt / (l * 50)))))); }
   function medir() { const r = tela.getBoundingClientRect(); if (!r.width) return; const dx = r.width - larg, dy = r.height - alt; larg = r.width; alt = r.height; dpr = Math.min(2, devicePixelRatio || 1); tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); if (centrado) { ox += dx / 2; oy += dy / 2; } sujo = true; }
   new ResizeObserver(() => { medir(); if (!centrado && e) { centrado = true; enquadrar(); } }).observe(tela);
 

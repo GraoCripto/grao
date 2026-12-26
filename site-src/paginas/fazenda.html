@@ -2,14 +2,13 @@ titulo: Fazenda do Grão — GRAO
 descricao: Plante café, cruze sementes, descubra cafés novos e ajude a construir a vila. Um jogo tranquilo, ligado à mineração de GRAO.
 scripts: pagina-fazenda
 ---
-<span class="sobretitulo">Jogo</span>
-<h1>Fazenda do Grão</h1>
-<p class="lead">Plante, regue e volte mais tarde para colher. Cruze dois cafés e descubra um que ninguém tem: o nome dele é você quem dá.</p>
+<div class="fz-cabeca"><h1>Fazenda do Grão</h1>
+<p class="lead">Plante, regue e volte mais tarde para colher. Cruze dois cafés e descubra um que ninguém tem: o nome dele é você quem dá.</p></div>
 
-<div class="fz-dupla">
+<div class="fz-dupla" id="fz-jogo">
   <div class="fz-esq">
     <div class="fz-moldura"><canvas id="fz-cena" tabindex="0" role="application" aria-label="Mapa da fazenda. Use as setas para andar e Enter para tocar."></canvas><span class="fz-selo" id="fz-estacao"></span>
-      <div class="fz-zoom" role="group" aria-label="Ver o mapa"><button type="button" id="fz-mais" aria-label="Aproximar">+</button><button type="button" id="fz-menos" aria-label="Afastar">−</button><button type="button" id="fz-ver" aria-label="Ver a fazenda toda ou a sede">⤢</button><button type="button" id="fz-ver-vila" aria-label="Ver a vila" title="Ver a vila"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M1 12l6-6 6 6v8H1zM14.500 20v-8.600L10.400 7.300 15 3l8 7.500V20z"/></svg></button></div></div>
+      <div class="fz-zoom" role="group" aria-label="Ver o mapa"><button type="button" id="fz-cheia" aria-label="Tela cheia" title="Tela cheia" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button type="button" id="fz-mais" aria-label="Aproximar">+</button><button type="button" id="fz-menos" aria-label="Afastar">−</button><button type="button" id="fz-ver" aria-label="Ver a fazenda toda ou a sede" title="Ver a fazenda toda ou a sede"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500"/></svg></button><button type="button" id="fz-ver-vila" aria-label="Ver a vila" title="Ver a vila"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M1 12l6-6 6 6v8H1zM14.500 20v-8.600L10.400 7.300 15 3l8 7.500V20z"/></svg></button></div></div>
     <div class="fz-tudo oculto" id="fz-tudo"><button type="button" class="botao" id="fz-tudo-colher"></button><button type="button" class="botao secundario" id="fz-tudo-regar"></button><button type="button" class="botao secundario" id="fz-tudo-plantar"></button></div>
     <div class="fz-barra-acao">
       <div class="segmentos oculto" id="fz-modos" role="group" aria-label="O que fazer ao tocar no mapa"><button type="button" data-modo="cuidar" aria-pressed="true">Cuidar</button><button type="button" data-modo="adubo" aria-pressed="false">Adubar</button><button type="button" data-modo="arar" aria-pressed="false">Novo lote</button><button type="button" data-modo="mover" aria-pressed="false">Mover</button><button type="button" data-modo="guardar" aria-pressed="false">Guardar</button></div>
