@@ -6,9 +6,10 @@
 import { keccak256, toBytes } from 'viem';
 
 export const ANOS_MAX = 5;
-export const TEXTO_BYTES_MAX = 9000; // cabe no limite de 16 KB por pedido, depois de cifrada
+export const TEXTO_BYTES_MAX = 9000; // com o desenho (desenho.js), cabe no limite de 40 KB deste pedido
 export const PARA_MAX = 60, DE_MAX = 60;
 export const CORES = ['vermelho', 'azul', 'verde', 'dourado'];
+export const PAPEIS = ['classico', 'antigo', 'noite', 'flores'], LETRAS = ['simples', 'mao', 'maquina'];
 export const PRECO_BASE = 5000, PRECO_ANO = 1000;
 const ANO = 365.25 * 86400;
 
@@ -21,9 +22,10 @@ export function diaParaUnix(d) {
   const x = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 3));
   return x.getUTCMonth() === +m[2] - 1 && x.getUTCDate() === +m[3] ? x.getTime() / 1000 : null;
 }
-/** Preço em GRAO, ou null se a data não serve (precisa ser no futuro e até 5 anos). */
+/** Preço em GRAO, ou null se a data não serve (de hoje, no dia de Brasília, até 5 anos). Hoje não tem espera a pagar. */
 export function precoDaCarta(abreEm, agora) {
   const s = abreEm - agora;
+  if (s > -86400 && s <= 0) return PRECO_BASE;
   if (!(s > 0) || s > ANOS_MAX * ANO + 2 * 86400) return null;
   return PRECO_BASE + PRECO_ANO * Math.min(ANOS_MAX, Math.ceil(s / ANO));
 }

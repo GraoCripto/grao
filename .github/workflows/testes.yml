@@ -40,7 +40,7 @@ jobs:
         with: { node-version: 20 }
       - run: npm ci && npm ci --prefix servidor
       - name: Testes de regras
-        run: for t in unidade livro-unidade horario eventos; do echo "== $t"; node testes/$t.mjs || exit 1; done
+        run: for t in unidade livro-unidade horario eventos desenho; do echo "== $t"; node testes/$t.mjs || exit 1; done
       - name: Montar o site e o minerador
         run: node scripts/montar.mjs && test -s site/index.html && test -s site/download/graominer.zip
 

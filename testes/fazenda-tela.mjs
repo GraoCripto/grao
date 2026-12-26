@@ -1,4 +1,5 @@
 // Telas da Fazenda e da Cápsula com carteiras de mentira (anvil). As duas correm ao mesmo tempo.
+import * as K from '../comum/capsula.js';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -29,7 +30,7 @@ async function navegador({ quieto, metamask, local, largura = 1280, escuro = fal
   }
   const p = await ctx.newPage();
   p.on('pageerror', (e) => erros.push(e.message));
-  p.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|404)/.test(m.text())) erros.push('console: ' + m.text()); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|404|409)/.test(m.text())) erros.push('console: ' + m.text()); });
   p.on('dialog', (d) => d.accept());
   return p;
 }
@@ -186,11 +187,33 @@ async function capsula() {
   await p.fill('#cp-para', 'Ana'); await p.fill('#cp-de', 'Vó Lúcia');
   await p.fill('#cp-texto', 'é'.repeat(4600)); caso('avisa carta longa demais', await p.isDisabled('#cp-lacrar') && /passou/.test(await p.textContent('#cp-sobra')));
   const TEXTO = 'Ana,\n\nhoje você aprendeu a andar de bicicleta sem rodinha. Caiu duas vezes, levantou rindo e pediu para ir de novo.\n\nGuarde isso para os dias difíceis. <img src=x onerror=alert(1)> 🌱';
-  await p.fill('#cp-texto', TEXTO); await p.locator('.cp-cor.azul').click();
-  const amanha = await p.evaluate(() => document.getElementById('cp-data').min); await p.fill('#cp-data', amanha);
+  // ocasiões: trazem data, papel e começo de carta, e não apagam o que foi escrito
+  await p.fill('#cp-texto', ''); await p.click('[data-ocasiao=ano]');
+  caso('virada do ano: data, papel e modelo', /-12-31$/.test(await p.inputValue('#cp-data')) && /papel-noite/.test(await p.getAttribute('#cp-folha', 'class')) && /virada do ano/.test(await p.inputValue('#cp-texto')));
+  caso('modelo sem completar não lacra', await p.isDisabled('#cp-lacrar') && /suas palavras/.test(await p.textContent('#cp-sobra')));
+  await foto(p, 'capsula-ano');
+  await p.click('[data-ocasiao=aniversario]'); caso('aniversário pede a data', (await p.inputValue('#cp-data')) === '' && /aniversário/.test(await p.textContent('#cp-status')) && /Feliz/.test(await p.inputValue('#cp-texto')));
+  await p.click('[data-ocasiao=filho]'); caso('filho: a data fica por conta de quem escreve', (await p.inputValue('#cp-data')) === '' && await p.isDisabled('#cp-lacrar') && /a data/.test(await p.textContent('#cp-falta')));
+  await p.fill('#cp-data', await p.getAttribute('#cp-data', 'max')); caso('5 anos: 10.000 GRAO e a data por extenso', /10\.000/.test(await p.textContent('#cp-lacrar')) && /Abre em \d+ de .* de \d{4}, daqui a 1\.82\d dias/.test(await p.textContent('#cp-quando')), await p.textContent('#cp-quando'));
+  await p.fill('#cp-texto', TEXTO); await p.click('[data-ocasiao=amor]'); caso('a ocasião não apaga o que foi escrito', (await p.inputValue('#cp-texto')) === TEXTO && /papel-flores letra-mao/.test(await p.getAttribute('#cp-folha', 'class')));
+  await foto(p, 'capsula-flores');
+  // desenho
+  await p.click('#cp-desenhar'); await p.waitForTimeout(700);
+  const q = await p.locator('#cp-canvas').boundingBox();
+  const risco = async (f) => { await p.mouse.move(q.x + f(0)[0] * q.width, q.y + f(0)[1] * q.height); await p.mouse.down(); for (let i = 1; i <= 40; i++) await p.mouse.move(q.x + f(i / 40)[0] * q.width, q.y + f(i / 40)[1] * q.height); await p.mouse.up(); };
+  await p.locator('[name=cp-tinta][value="1"]').click(); await p.locator('[name=cp-traco][value="1"]').click();
+  await risco((x) => { const a = x * 2 * Math.PI; return [0.5 + 0.012 * 16 * Math.sin(a) ** 3, 0.45 - 0.024 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; });
+  await p.locator('[name=cp-tinta][value="4"]').click(); await risco((x) => [0.1 + 0.8 * x, 0.93 + 0.03 * Math.sin(x * 20)]); await risco((x) => [0.1 + 0.1 * x, 0.1]);
+  await p.click('#cp-desfazer');
+  await p.waitForTimeout(100);
+  const pintado = (pg, sel) => pg.locator(sel).evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  const PIXELS = await pintado(p, '#cp-canvas'); caso('desenhou', PIXELS > 5000, PIXELS);
+  await p.locator('.cp-cor.azul').click();
+  const amanha = await p.evaluate(() => { const d = new Date(document.getElementById('cp-data').min + 'T12:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }); await p.fill('#cp-data', amanha);
   caso('preço no botão', /6\.000/.test(await p.textContent('#cp-lacrar')));
   await foto(p, 'capsula-escrever');
   await p.reload(); caso('o rascunho não se perde', (await p.inputValue('#cp-texto')) === TEXTO);
+  await p.waitForTimeout(200); caso('o desenho do rascunho também não', Math.abs(await pintado(p, '#cp-canvas') - PIXELS) < PIXELS * 0.03);
   const pedidos = []; p.on('request', (r) => { if (r.url().includes('/api/')) pedidos.push(r.url() + (r.postData() || '')); });
   await p.click('#cp-lacrar'); await p.waitForSelector('#cp-pagar');
   const url = p.url(), chave = url.split('.').pop();
@@ -217,11 +240,53 @@ async function capsula() {
   fs.writeFileSync(process.env.HORA_TESTE_ARQ, '90000');
   await r.goto(url); await r.reload(); await r.waitForSelector('#cp-abrir');
   caso('no dia, antes de tocar, ainda não mostra', !/bicicleta/.test(await r.textContent('#cp-cartao')));
-  await r.click('#cp-abrir'); await r.waitForSelector('#cp-lida');
+  await foto(r, 'capsula-dia');
+  await r.click('#cp-abrir'); await r.waitForTimeout(900); await r.screenshot({ path: '/s/abrindo-1.png' }); await r.waitForTimeout(1900); await r.screenshot({ path: '/s/abrindo-2.png' });
+  await r.waitForSelector('#cp-lida'); await r.waitForTimeout(6000);
+  caso('a carta aberta tem o papel, a letra e o desenho', /papel-flores letra-mao/.test(await r.getAttribute('.cp-aberta', 'class')) && Math.abs(await pintado(r, '#cp-desenho-lido') - PIXELS) < PIXELS * 0.03 && await cabe(r));
   caso('abriu e o texto é igual, sem virar código', (await r.textContent('#cp-lida')) === TEXTO && (await r.locator('#cp-lida img').count()) === 0);
   await foto(r, 'capsula-aberta');
+  await r.emulateMedia({ media: 'print' }); await foto(r, 'capsula-aberta-impressa'); await r.emulateMedia({ media: 'screen' });
+  await r.click('#cp-responder'); await r.waitForSelector('#cp-form');
+  caso('responder troca os nomes', (await r.inputValue('#cp-para')) === 'Vó Lúcia' && (await r.inputValue('#cp-de')) === 'Ana' && await cabe(r));
+  await foto(r, 'capsula-responder-celular');
+  { // carta antiga (só texto) e carta com papel, letra e desenho estragados: abrem mesmo assim
+    const qz = await navegador({ quieto: true, metamask: B }); await qz.goto(SITE + '/capsula');
+    for (const [nome, corpo] of [['antiga', { texto: 'carta de antes' }], ['estragada', { texto: 'carta de antes', papel: '"><b>', letra: 7, desenho: 'A'.repeat(50) }]]) {
+      const ch = K.novaChave(), dia = new Date(Date.now() + 90000e3 + 2 * 86400e3).toISOString().slice(0, 10);
+      const c = await fetch(process.env.API + '/api/capsula', { method: 'POST', body: JSON.stringify({ capa: await K.fechar(ch, 'capa', { para: 'Zé', de: '' }), corpo: await K.fechar(ch, 'corpo', corpo), data: dia, cor: 'verde' }) }).then((x) => x.json());
+      const v = { id: c.id, capa: await K.fechar(ch, 'capa', { para: 'Zé', de: '' }), corpo: await K.fechar(ch, 'corpo', corpo), cor: 'verde', situacao: 'aberta', agora: 2, abreEm: 1, preco: 1 };
+      await qz.route('**/api/capsula/' + c.id, (x) => x.fulfill({ json: v }));
+      await qz.goto(SITE + `/capsula#${c.id}.${ch}`); await qz.click('#cp-abrir'); await qz.waitForSelector('#cp-lida', { timeout: 3000 });
+      caso('abre carta ' + nome, (await qz.textContent('#cp-lida')) === 'carta de antes' && (await qz.getAttribute('.cp-aberta', 'class')) === 'cp-folha papel-classico letra-simples cp-aberta' && !(await qz.locator('.cp-aberta canvas').count()) && !(await qz.locator('#cp-responder').count()));
+    }
+  }
   const e = await navegador({ escuro: true, largura: 1100 }); await e.goto(SITE + '/en/capsula');
   caso('inglês', /Seal and pay 6,000 GRAO|Seal/.test(await e.textContent('#cp-lacrar')) && await cabe(e)); await foto(e, 'capsula-en');
+}
+/** A carta grátis do dia, para quem não tem carteira nem GRAO: declaração, do começo ao lacre. */
+async function gratis() {
+  const p = await navegador({ largura: 390, movel: true }); await p.goto(SITE + '/capsula'); await espera(p, '#cp-gratis', 'está disponível');
+  await p.click('[data-ocasiao=paquera]');
+  caso('declaração: sem data pronta, flores, dica do mistério', (await p.inputValue('#cp-data')) === '' && /papel-flores/.test(await p.getAttribute('#cp-folha', 'class')) && /mistério/.test(await p.textContent('#cp-status')) && /a fim de você/.test(await p.inputValue('#cp-texto')) && await p.isDisabled('#cp-lacrar'));
+  await p.fill('#cp-para', 'Rafa'); await p.fill('#cp-texto', 'Oi! Quer tomar um café comigo?'); await p.fill('#cp-de', 'Lu');
+  caso('sem data não lacra e diz o que falta', await p.isDisabled('#cp-lacrar') && (await p.textContent('#cp-falta')) === 'Falta preencher: a data.');
+  await p.fill('#cp-data', await p.getAttribute('#cp-data', 'min')); caso('hoje: avisa que já dá para ler', /Abre hoje/.test(await p.textContent('#cp-quando')) && !(await p.textContent('#cp-falta')));
+  caso('botão grátis', /Lacrar de graça/.test(await p.textContent('#cp-lacrar')) && await cabe(p)); await foto(p, 'capsula-gratis');
+  // outra aba já usou a grátis: avisa, mostra o preço e não cobra sozinho
+  const outra = await navegador(); await outra.goto(SITE + '/capsula'); await espera(outra, '#cp-gratis', 'está disponível'); await outra.fill('#cp-para', 'X'); await outra.fill('#cp-texto', 'y'); await outra.fill('#cp-data', await outra.getAttribute('#cp-data', 'max'));
+  await p.click('#cp-lacrar'); await p.waitForSelector('#cp-link'); caso('grátis, para hoje: quem escreveu recebe o cartão para entregar', /Para Rafa/.test(await p.textContent('#cp-titulo')) && /Agora entregue/.test(await p.textContent('#cp-cartao')) && await p.isVisible('.cp-qr') && await p.isVisible('#cp-abrir') && await cabe(p)); await foto(p, 'capsula-hoje-quem-escreveu');
+  await outra.click('#cp-lacrar'); await espera(outra, '#cp-status', 'já foi usada'); caso('grátis já usada: mostra o preço e guarda o texto', /pagar 10\.000/.test(await outra.textContent('#cp-lacrar')) && (await outra.inputValue('#cp-texto')) === 'y' && !outra.url().includes('#') && !(await outra.isDisabled('#cp-lacrar')));
+  await foto(outra, 'capsula-gratis-usada');
+  // quem recebeu abre na hora e responde de graça, mesmo com a grátis do dia já usada nesta conexão
+  const link = await p.textContent('#cp-link'), d = await navegador({ largura: 390, movel: true, quieto: true }); await d.goto(link); await d.click('#cp-abrir'); await d.waitForSelector('#cp-lida');
+  caso('quem recebeu lê hoje e vê "Responder de graça"', /tomar um café/.test(await d.textContent('#cp-lida')) && /de graça/.test(await d.textContent('#cp-responder')));
+  await d.click('#cp-responder'); await espera(d, '#cp-resposta-txt', 'respondendo a Lu'); await d.reload(); await espera(d, '#cp-resposta-txt', 'respondendo a Lu');
+  caso('a resposta também pede a data', (await d.inputValue('#cp-data')) === '' && await d.isDisabled('#cp-lacrar'));
+  await d.fill('#cp-texto', 'Quero sim!'); await d.fill('#cp-data', await d.getAttribute('#cp-data', 'min')); caso('botão da resposta grátis', /resposta de graça/.test(await d.textContent('#cp-lacrar')) && await cabe(d)); await foto(d, 'capsula-resposta');
+  await d.click('#cp-lacrar'); await d.waitForSelector('#cp-link'); const volta = await d.textContent('#cp-link');
+  await p.goto(volta); await p.click('#cp-abrir'); await p.waitForSelector('#cp-lida'); caso('a resposta chega; responder de novo já não é grátis', (await p.textContent('#cp-lida')) === 'Quero sim!' && (await p.textContent('#cp-responder')) === 'Responder');
+  const d2 = await navegador({ quieto: true }); await d2.goto(link); await d2.click('#cp-abrir'); await d2.waitForSelector('#cp-responder'); caso('a mesma carta não dá duas respostas grátis', (await d2.textContent('#cp-responder')) === 'Responder');
 }
 /** Quem só tem a carteira do site: sem MetaMask e sem ETH. */
 async function semMetaMask() {
@@ -245,6 +310,7 @@ async function semMetaMask() {
   await p.context().close();
 }
 let terminouFazenda = false;
+await gratis();
 const r = await Promise.allSettled([Promise.allSettled([fazenda(), semMetaMask()]).then((l) => { terminouFazenda = true; for (const x of l) if (x.status === 'rejected') throw x.reason; }), capsula()]);
 for (const x of r) if (x.status === 'rejected') console.log('FALHOU', x.reason.stack);
 caso('nenhum erro no console', !erros.length, erros.join(' | '));

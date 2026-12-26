@@ -6,6 +6,10 @@ import { chamar } from './entrada.js';
 import { queimar, motivo, andamento, esquecer, avisoAndamento } from './queima.js';
 import { envelope } from './fazenda-desenho.js';
 import * as K from '../../comum/capsula.js';
+import * as D from '../../comum/desenho.js';
+import { criarPrancheta, mostrar, tintas } from './capsula-desenho.js';
+import { envelopeQueAbre, abrirEnvelope } from './capsula-abertura.js';
+import { OCASIOES, ehModelo } from './capsula-ocasioes.js';
 
 const GUARDADOS = 'grao-capsulas', RASCUNHO = 'grao-capsula-rascunho';
 const lerLista = () => { try { const l = JSON.parse(localStorage.getItem(GUARDADOS) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -22,32 +26,80 @@ function falta(s) {
 
 // ------------------------------------------------------------------ escrever
 const F = { para: $('cp-para'), de: $('cp-de'), texto: $('cp-texto'), data: $('cp-data') };
-const cor = () => document.querySelector('[name=cp-cor]:checked').value;
+const marcado = (nome) => document.querySelector(`[name=${nome}]:checked`).value, cor = () => marcado('cp-cor');
+const marcar = (nome, valor, lista) => { const i = document.querySelector(`[name=${nome}][value="${lista.includes(valor) ? valor : lista[0]}"]`); if (i) i.checked = true; };
+const classeDaFolha = (papel, letra) => `cp-folha papel-${K.PAPEIS.includes(papel) ? papel : 'classico'} letra-${K.LETRAS.includes(letra) ? letra : 'simples'}`;
+const prancheta = criarPrancheta($('cp-canvas'), () => previa());
+function verPrancheta(aberta) {
+  $('cp-desenho').classList.toggle('oculto', !aberta); $('cp-ferramentas').classList.toggle('oculto', !aberta); $('cp-desenhar').classList.toggle('oculto', aberta);
+}
 const diaMais = (dias) => new Date(Date.now() + dias * 86400e3 - 3 * 3600e3).toISOString().slice(0, 10);
+const hojeUnix = () => K.diaParaUnix(diaMais(0));
 const preco = () => { const u = K.diaParaUnix(F.data.value); return u && K.precoDaCarta(u, Date.now() / 1000); };
 const sobra = () => K.TEXTO_BYTES_MAX - new TextEncoder().encode(F.texto.value).length;
+let resposta = null; // respondendo a uma carta: { id, para }; a primeira resposta é grátis
+let dataDaOcasiao = null;
+let gratis = false; // o servidor diz se esta conexão ainda tem a carta grátis de hoje
+async function verGratis() { gratis = await chamar('/api/capsula').then((r) => r.gratis === true, () => false); previa(); }
 function previa() {
-  const p = preco(), s = sobra();
-  $('cp-lacrar').textContent = p ? t(`Lacrar e pagar ${inteiro(p)} GRAO`, `Seal and pay ${inteiro(p)} GRAO`) : t('Lacrar', 'Seal');
-  $('cp-lacrar').disabled = !p || s < 0 || !F.para.value.trim() || !F.texto.value.trim();
-  $('cp-sobra').textContent = s < 0 ? t('A carta passou do tamanho.', 'The letter is too long.') : s < 1500 ? t(`Cabem mais ${inteiro(s)} letras.`, `${inteiro(s)} letters left.`) : '';
+  const p = preco(), s = sobra(), papel = marcado('cp-papel'), letra = marcado('cp-letra'), soModelo = ehModelo(F.texto.value), tracos = prancheta.tracos();
+  $('cp-lacrar').textContent = resposta && p ? t('Enviar a resposta de graça', 'Send the reply for free') : p && gratis ? t('Lacrar de graça', 'Seal for free') : p ? t(`Lacrar e pagar ${inteiro(p)} GRAO`, `Seal and pay ${inteiro(p)} GRAO`) : t('Lacrar', 'Seal');
+  const u = K.diaParaUnix(F.data.value), dias = u && Math.round((u - hojeUnix()) / 86400);
+  $('cp-quando').textContent = !p ? (F.data.value ? t('Essa data não serve. Escolha de hoje até 5 anos.', 'That date does not work. Choose from today up to 5 years.') : t('Obrigatório. De hoje até 5 anos.', 'Required. From today up to 5 years.'))
+    : dias ? t(`Abre em ${dataTxt(u)}, daqui a ${inteiro(dias)} ${dias === 1 ? 'dia' : 'dias'}.`, `Opens on ${dataTxt(u)}, ${inteiro(dias)} ${dias === 1 ? 'day' : 'days'} from now.`) : t('Abre hoje: quem receber o cartão já pode ler.', 'Opens today: whoever gets the card can read it right away.');
+  $('cp-quando').classList.toggle('escolhida', Boolean(p));
+  const falta = [!F.para.value.trim() && t('para quem é', 'who it is for'), (!F.texto.value.trim() || soModelo) && t('a carta', 'the letter'), !p && t('a data', 'the date')].filter(Boolean);
+  $('cp-falta').textContent = falta.length ? t('Falta preencher: ', 'Still missing: ') + falta.join(', ') + '.' : '';
+  $('cp-resposta').classList.toggle('oculto', !resposta);
+  if (resposta) $('cp-resposta-txt').textContent = t(`Você está respondendo a ${resposta.para}. Esta resposta é grátis.`, `You are replying to ${resposta.para}. This reply is free.`);
+  $('cp-gratis').classList.toggle('oculto', Boolean(resposta));
+  $('cp-gratis').textContent = gratis ? t('Sua carta grátis de hoje está disponível. As próximas são pagas com GRAO.', 'Your free letter for today is available. The next ones are paid with GRAO.') : t('A carta grátis de hoje já foi usada nesta conexão. Esta é paga com GRAO; amanhã tem outra grátis.', 'Today\'s free letter was already used on this connection. This one is paid with GRAO; there is another free one tomorrow.');
+  $('cp-lacrar').disabled = !p || s < 0 || !F.para.value.trim() || !F.texto.value.trim() || soModelo;
+  $('cp-sobra').textContent = s < 0 ? t('A carta passou do tamanho.', 'The letter is too long.') : soModelo ? t('Complete a carta com as suas palavras para poder lacrar.', 'Complete the letter in your own words before sealing it.') : s < 1500 ? t(`Cabem mais ${inteiro(s)} letras.`, `${inteiro(s)} letters left.`) : '';
+  $('cp-folha').className = classeDaFolha(papel, letra);
+  prancheta.papel(papel);
+  document.querySelectorAll('[name=cp-tinta]').forEach((i, k) => i.style.setProperty('--lacre', tintas(papel)[k]));
+  $('cp-tinta').textContent = prancheta.tinta() < 40 ? t(`Resta ${prancheta.tinta()}% de tinta`, `${prancheta.tinta()}% ink left`) : '';
+  $('cp-desfazer').disabled = $('cp-limpar').disabled = !tracos.length;
   $('cp-previa').innerHTML = envelope(cor());
   $('cp-previa-para').textContent = F.para.value.trim() ? t('Para ', 'To ') + F.para.value.trim() : '';
-  gravar(RASCUNHO, F.texto.value || F.para.value ? { para: F.para.value, de: F.de.value, texto: F.texto.value, data: F.data.value, cor: cor() } : null);
+  gravar(RASCUNHO, F.texto.value || F.para.value || tracos.length || resposta ? { resposta, para: F.para.value, de: F.de.value, texto: F.texto.value, dia: F.data.value, cor: cor(), papel, letra, desenho: D.guardar(tracos) } : null);
 }
 $('cp-form').addEventListener('input', previa);
+$('cp-sem-resposta').addEventListener('click', () => { resposta = null; previa(); });
+$('cp-desenhar').addEventListener('click', () => { verPrancheta(true); $('cp-canvas').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+$('cp-desfazer').addEventListener('click', () => prancheta.desfazer());
+$('cp-limpar').addEventListener('click', () => { prancheta.limpar(); verPrancheta(false); });
+document.querySelectorAll('[name=cp-tinta]').forEach((i) => i.addEventListener('change', () => prancheta.cor(+i.value)));
+document.querySelectorAll('[name=cp-traco]').forEach((i) => i.addEventListener('change', () => prancheta.grossura(+i.value)));
+// uma ocasião traz a data, o papel e um começo de carta; nunca apaga o que a pessoa já escreveu
+document.querySelectorAll('[data-ocasiao]').forEach((b) => b.addEventListener('click', () => {
+  const o = OCASIOES[b.dataset.ocasiao], agora = diaMais(0);
+  if (!F.texto.value.trim() || ehModelo(F.texto.value)) F.texto.value = o.texto;
+  if (o.para && !F.para.value.trim()) F.para.value = o.para;
+  else if (!o.para && F.para.value === OCASIOES.mim.para) F.para.value = '';
+  if (o.dia) F.data.value = dataDaOcasiao = o.dia(+agora.slice(0, 4), diaMais);
+  else if (F.data.value === dataDaOcasiao) F.data.value = dataDaOcasiao = '';
+  marcar('cp-papel', o.papel, K.PAPEIS); marcar('cp-letra', o.letra, K.LETRAS); marcar('cp-cor', o.cor, K.CORES);
+  document.querySelectorAll('[data-ocasiao]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  dizer('cp-status')(''); previa();
+  if (o.dica) dizer('cp-status')(o.dica);
+  const alvo = F.para.value.trim() ? F.texto : F.para; alvo.focus({ preventScroll: true }); alvo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}));
 $('cp-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const st = dizer('cp-status');
   $('cp-lacrar').disabled = true;
   try {
+    // sem lugar para guardar o cartão, a chave se perderia: melhor parar antes de criar a carta
+    if (!gravar(GUARDADOS, lerLista())) throw new Error(t('este navegador não deixa guardar o cartão (janela anônima?). Nada foi pago.', 'this browser does not allow storing the card (private window?). Nothing was paid.'));
     const chave = K.novaChave(), de = F.de.value.trim(), para = F.para.value.trim();
-    const r = await chamar('/api/capsula', { capa: await K.fechar(chave, 'capa', { para, de }), corpo: await K.fechar(chave, 'corpo', { texto: F.texto.value.trim() }), data: F.data.value, cor: cor() });
+    const r = await chamar('/api/capsula', { capa: await K.fechar(chave, 'capa', { para, de }), corpo: await K.fechar(chave, 'corpo', { texto: F.texto.value.trim(), papel: marcado('cp-papel'), letra: marcado('cp-letra'), ...(prancheta.tracos().length ? { desenho: D.guardar(prancheta.tracos()) } : {}) }), data: F.data.value, cor: cor(), ...(resposta ? { resposta: resposta.id } : { gratis }) });
     // o cartão é guardado antes de pagar: assim ninguém paga por uma carta cuja chave se perdeu
     if (!gravar(GUARDADOS, [{ id: r.id, chave, para, abreEm: r.abreEm }, ...lerLista()].slice(0, 200))) throw new Error(t('este navegador não deixa guardar o cartão (janela anônima?). Nada foi pago.', 'this browser does not allow storing the card (private window?). Nothing was paid.'));
-    F.texto.value = F.para.value = ''; gravar(RASCUNHO, null); st('');
+    F.texto.value = F.para.value = F.data.value = ''; resposta = null; prancheta.por([]); verPrancheta(false); gravar(RASCUNHO, null); st('');
     location.hash = `${r.id}.${chave}`;
-  } catch (e) { st(e.message, true); previa(); }
+  } catch (e) { if (e.status === 409) { resposta = null; await verGratis(); } else previa(); st(e.message, true); }
 });
 
 function desenharGuardados() {
@@ -72,18 +124,38 @@ async function mostrarCartao(c) {
     caixa.replaceChildren(el('h1', {}, t('O link está incompleto', 'The link is incomplete')), el('p', {}, t('A parte final do link é a chave da carta, e ela não confere. Peça o cartão de novo a quem escreveu.', 'The last part of the link is the key to the letter, and it does not match. Ask the writer for the card again.'))); return;
   }
   const minha = lerLista().some((x) => x.id === c.id), para = String(capa.para || ''), de = String(capa.de || '');
-  const env = html('div', { class: 'cp-envelope' }, envelope(v.cor));
+  const env = html('div', { class: 'cp-envelope' }, envelope(v.cor)), aberta = v.situacao === 'aberta';
   const titulo = el('h1', { id: 'cp-titulo' }, t('Para ', 'To ') + para);
 
-  if (v.situacao === 'aberta') {
+  // o cartão para entregar: link, QR Code e botões
+  const url = linkDe(c.id, c.chave), q = qrcode(0, 'M'); q.addData(url); q.make();
+  const copiar = el('button', { type: 'button', class: aberta ? 'botao secundario' : 'botao', id: 'cp-copiar', onclick: async () => { try { await navigator.clipboard.writeText(url); copiar.textContent = t('Copiado!', 'Copied!'); } catch { copiar.textContent = t('Copie o link acima', 'Copy the link above'); } } }, t('Copiar o link', 'Copy the link'));
+  const convite = aberta ? t(`${para}, tem uma carta para você. Ela já pode ser aberta.`, `${para}, there is a letter for you. It can be opened now.`)
+    : t(`${para}, tem uma carta para você. Ela abre em ${dataTxt(v.abreEm)}. Guarde este cartão: sem ele, ninguém consegue ler.`, `${para}, there is a letter for you. It opens on ${dataTxt(v.abreEm)}. Keep this card: without it, nobody can read it.`);
+  const qr = [html('div', { class: 'cp-qr', role: 'img', 'aria-label': 'QR Code' }, q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })), el('p', { class: 'mono cp-link', id: 'cp-link' }, url), el('p', { class: 'cp-so-impresso' }, convite)];
+  const entregar = [copiar, ...(navigator.share ? [el('button', { type: 'button', class: 'botao secundario', onclick: () => navigator.share({ text: convite, url }).catch(() => {}) }, t('Enviar', 'Share'))] : []),
+    el('button', { type: 'button', class: 'botao secundario', id: 'cp-imprimir', onclick: () => print() }, t('Imprimir o cartão', 'Print the card'))];
+
+  if (aberta) {
     if (!aberturaPedida) {
-      caixa.replaceChildren(env, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t('Chegou o dia.', 'The day has come.')),
-        el('button', { type: 'button', class: 'botao botao-grande', id: 'cp-abrir', onclick: () => { aberturaPedida = true; mostrarCartao(c); } }, t('Abrir a carta', 'Open the letter')));
+      const fechado = html('div', { class: 'cp-envelope' }, envelopeQueAbre(v.cor));
+      caixa.replaceChildren(fechado, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t('Ela já pode ser aberta.', 'It can be opened now.')),
+        el('button', { type: 'button', class: 'botao botao-grande', id: 'cp-abrir', onclick: async (ev) => {
+          ev.currentTarget.disabled = true; caixa.classList.add('cp-abrindo'); scrollTo({ top: 0, behavior: 'smooth' });
+          await abrirEnvelope(fechado); caixa.classList.remove('cp-abrindo');
+          if (atual === c.id) { aberturaPedida = true; mostrarCartao(c); }
+        } }, t('Abrir a carta', 'Open the letter')),
+        // quem escreveu ainda precisa entregar o cartão
+        ...(minha ? [el('div', { class: 'aviso cp-nao-imprime' }, el('strong', {}, t('Agora entregue o cartão.', 'Now hand over the card.')), ' ', t(`Mande o link para ${para}: quem tem o link já pode ler a carta.`, `Send the link to ${para}: whoever has the link can already read the letter.`)), el('div', { class: 'cp-impresso' }, ...qr), el('div', { class: 'botoes cp-nao-imprime' }, ...entregar), el('a', { class: 'cp-nao-imprime', href: '#' }, t('Escrever outra carta', 'Write another letter'))] : []));
       return;
     }
-    const { texto } = await K.abrir(c.chave, 'corpo', v.corpo);
-    caixa.replaceChildren(titulo, el('div', { class: 'cp-papel', id: 'cp-lida' }, String(texto)), ...(de ? [el('p', { class: 'cp-assina' }, de)] : []),
-      el('div', { class: 'botoes cp-nao-imprime' }, el('button', { type: 'button', class: 'botao secundario', onclick: () => print() }, t('Imprimir', 'Print')), el('a', { class: 'botao', href: '#' }, t('Escrever uma carta', 'Write a letter'))));
+    const { texto, papel, letra, desenho } = await K.abrir(c.chave, 'corpo', v.corpo), tracos = D.ler(desenho);
+    const quadro = tracos.length ? el('canvas', { class: 'cp-desenho', id: 'cp-desenho-lido', role: 'img', 'aria-label': de ? t('Desenho de ', 'Drawing by ') + de : t('Desenho', 'Drawing') }) : null;
+    caixa.replaceChildren(titulo, el('div', { class: classeDaFolha(papel, letra) + ' cp-aberta' }, el('div', { id: 'cp-lida' }, String(texto)), ...(quadro ? [quadro] : []), ...(de ? [el('p', { class: 'cp-assina' }, de)] : [])),
+      el('div', { class: 'botoes cp-nao-imprime' }, de && !minha
+        ? el('button', { type: 'button', class: 'botao', id: 'cp-responder', onclick: () => { resposta = v.respostaGratis ? { id: c.id, para: de.slice(0, K.PARA_MAX) } : null; F.para.value = de.slice(0, K.PARA_MAX); F.de.value = para.slice(0, K.DE_MAX); previa(); location.hash = ''; F.texto.focus(); } }, v.respostaGratis ? t('Responder de graça', 'Reply for free') : t('Responder', 'Reply'))
+        : el('a', { class: 'botao', href: '#' }, t('Escrever uma carta', 'Write a letter')), el('button', { type: 'button', class: 'botao secundario', onclick: () => print() }, t('Imprimir', 'Print'))));
+    if (quadro) mostrar(quadro, tracos, papel, !matchMedia('(prefers-reduced-motion: reduce)').matches);
     return;
   }
 
@@ -120,14 +192,9 @@ async function mostrarCartao(c) {
   const conta = el('p', { class: 'cp-conta', id: 'cp-conta' }), t0 = performance.now();
   const andar = () => { const s = Math.ceil(v.abreEm - v.agora - (performance.now() - t0) / 1000); conta.textContent = falta(s); if (s <= 0) { clearInterval(relogio); setTimeout(() => mostrarCartao(c), 1500); } };
   andar(); relogio = setInterval(andar, 1000);
-  const url = linkDe(c.id, c.chave), q = qrcode(0, 'M'); q.addData(url); q.make();
-  const copiar = el('button', { type: 'button', class: 'botao', id: 'cp-copiar', onclick: async () => { try { await navigator.clipboard.writeText(url); copiar.textContent = t('Copiado!', 'Copied!'); } catch { copiar.textContent = t('Copie o link acima', 'Copy the link above'); } } }, t('Copiar o link', 'Copy the link'));
-  const convite = t(`${para}, tem uma carta para você. Ela abre em ${dataTxt(v.abreEm)}. Guarde este cartão: sem ele, ninguém consegue ler.`, `${para}, there is a letter for you. It opens on ${dataTxt(v.abreEm)}. Keep this card: without it, nobody can read it.`);
   caixa.replaceChildren(...(minha ? [el('div', { class: 'aviso cp-nao-imprime' }, el('strong', {}, t('Carta lacrada. Agora entregue o cartão.', 'Letter sealed. Now hand over the card.')), ' ', t('Mande o link ou imprima o cartão, e guarde uma cópia. A chave da carta só existe nele: se todos os cartões se perderem, a carta também se perde, e nem nós conseguimos abrir.', 'Send the link or print the card, and keep a copy. The key to the letter exists only there: if every card is lost, so is the letter, and not even we can open it.'))] : []),
-    el('div', { class: 'cp-impresso' }, env, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t(`Ela abre em ${dataTxt(v.abreEm)}.`, `It opens on ${dataTxt(v.abreEm)}.`)), conta,
-      html('div', { class: 'cp-qr', role: 'img', 'aria-label': 'QR Code' }, q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })), el('p', { class: 'mono cp-link', id: 'cp-link' }, url), el('p', { class: 'cp-so-impresso' }, convite)),
-    el('div', { class: 'botoes cp-nao-imprime' }, copiar, ...(navigator.share ? [el('button', { type: 'button', class: 'botao secundario', onclick: () => navigator.share({ text: convite, url }).catch(() => {}) }, t('Enviar', 'Share'))] : []),
-      el('button', { type: 'button', class: 'botao secundario', id: 'cp-imprimir', onclick: () => print() }, t('Imprimir o cartão', 'Print the card')),
+    el('div', { class: 'cp-impresso' }, env, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t(`Ela abre em ${dataTxt(v.abreEm)}.`, `It opens on ${dataTxt(v.abreEm)}.`)), conta, ...qr),
+    el('div', { class: 'botoes cp-nao-imprime' }, ...entregar,
       el('button', { type: 'button', class: 'botao secundario', id: 'cp-agenda', onclick: () => agenda(v, convite, url) }, t('Pôr na agenda', 'Add to calendar'))),
     el('p', { class: 'suave cp-nao-imprime' }, t('"Pôr na agenda" baixa um lembrete para o dia, com o link, que serve no celular e no computador.', '"Add to calendar" downloads a reminder for the day, with the link, for phone or computer.')), el('a', { class: 'cp-nao-imprime', href: '#' }, t('Escrever outra carta', 'Write another letter')));
 }
@@ -146,14 +213,15 @@ function rota() {
   const c = K.lerCartao(location.hash);
   aberturaPedida = false; clearInterval(relogio); atual = null;
   $('cp-escrever').classList.toggle('oculto', Boolean(c)); $('cp-cartao').classList.toggle('oculto', !c);
-  if (c) mostrarCartao(c); else { desenharGuardados(); previa(); }
+  if (c) mostrarCartao(c); else { desenharGuardados(); previa(); verGratis(); }
   scrollTo(0, 0);
 }
 {
   let r = null; try { r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); } catch {}
-  F.data.min = diaMais(1); F.data.max = diaMais(Math.floor(K.ANOS_MAX * 365.25));
-  F.data.value = r?.data || diaMais(365);
-  if (r) { F.para.value = r.para || ''; F.de.value = r.de || ''; F.texto.value = r.texto || ''; const i = document.querySelector(`[name=cp-cor][value="${K.CORES.includes(r.cor) ? r.cor : 'vermelho'}"]`); if (i) i.checked = true; }
+  F.data.min = diaMais(0); F.data.max = diaMais(Math.floor(K.ANOS_MAX * 365.25));
+  F.data.value = r?.dia || ''; // sem data pronta: a pessoa precisa escolher
+  if (/^[0-9a-f]{32}$/.test(r?.resposta?.id || '')) resposta = { id: r.resposta.id, para: String(r.resposta.para || '') };
+  if (r) { F.para.value = r.para || ''; F.de.value = r.de || ''; F.texto.value = r.texto || ''; marcar('cp-cor', r.cor, K.CORES); marcar('cp-papel', r.papel, K.PAPEIS); marcar('cp-letra', r.letra, K.LETRAS); const d = D.ler(r.desenho); if (d.length) { prancheta.por(d); verPrancheta(true); } }
 }
 addEventListener('hashchange', rota);
 rota();

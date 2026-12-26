@@ -332,7 +332,7 @@ function responder(res, status, corpo, extra = {}) {
   res.end(s);
 }
 
-function lerCorpo(req) {
+function lerCorpo(req, max = 16 * 1024) {
   return new Promise((ok, falha) => {
     let tam = 0;
     let estourou = false;
@@ -340,7 +340,7 @@ function lerCorpo(req) {
     req.on('data', (p) => {
       if (estourou) return; // descarta o resto sem guardar
       tam += p.length;
-      if (tam > 16 * 1024) {
+      if (tam > max) {
         estourou = true;
         partes.length = 0;
         const e = new Error('corpo grande demais');
@@ -551,7 +551,7 @@ const servidor = http.createServer(async (req, res) => {
     }
     // Cápsula do tempo (capsula.js): cartas fechadas no navegador, entregues só depois da data
     if (capsula.ligada && (p === '/api/capsula' || p.startsWith('/api/capsula/'))) {
-      if (p === '/api/capsula') return responder(res, 200, req.method === 'POST' ? capsula.criar(await lerCorpo(req), ip) : capsula.resumo());
+      if (p === '/api/capsula') return responder(res, 200, req.method === 'POST' ? capsula.criar(await lerCorpo(req, 40 * 1024), ip) : capsula.resumo(ip));
       if (req.method === 'GET' && (m = p.match(/^\/api\/capsula\/([0-9a-f]{32})$/))) return responder(res, 200, capsula.ver(m[1]));
       return responder(res, 404, { erro: 'rota desconhecida' });
     }

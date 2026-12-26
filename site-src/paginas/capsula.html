@@ -5,19 +5,28 @@ scripts: pagina-capsula
 <div id="cp-escrever">
   <span class="sobretitulo">Cartas para o futuro</span>
   <h1>Cápsula do tempo</h1>
-  <p class="lead">Escreva hoje, escolha o dia e lacre. Você recebe um cartão com um link e um QR Code para entregar a quem vai abrir.</p>
+  <p class="lead">Escreva hoje, escolha o dia e lacre. Você recebe um cartão com um link e um QR Code para entregar a quem vai abrir. <strong>Uma carta por dia é grátis.</strong></p>
+  <div class="cp-ocasioes" role="group" aria-labelledby="cp-oc-t"><p id="cp-oc-t">Comece por uma ocasião (se quiser)</p><button type="button" class="cp-ocasiao" data-ocasiao="ano">Virada do ano</button><button type="button" class="cp-ocasiao" data-ocasiao="aniversario">Aniversário</button><button type="button" class="cp-ocasiao" data-ocasiao="filho">Para meu filho ou filha</button><button type="button" class="cp-ocasiao" data-ocasiao="paquera">Me declarar para alguém</button><button type="button" class="cp-ocasiao" data-ocasiao="amor">Para o meu amor</button><button type="button" class="cp-ocasiao" data-ocasiao="mim">Para mim, daqui a 1 ano</button></div>
   <div class="cp-dupla">
     <form class="cp-papel cp-form" id="cp-form">
+      <div class="cp-resposta oculto" id="cp-resposta"><span id="cp-resposta-txt"></span> <button type="button" class="botao secundario pequeno" id="cp-sem-resposta">Não é resposta</button></div>
       <div class="cp-campos">
         <label for="cp-para">Para<input type="text" id="cp-para" maxlength="60" autocomplete="off" placeholder="Quem vai abrir"></label>
         <label for="cp-de">De (se quiser)<input type="text" id="cp-de" maxlength="60" autocomplete="off" placeholder="Seu nome"></label>
       </div>
-      <label for="cp-texto">Carta<textarea id="cp-texto" rows="9" placeholder="O que você quer dizer para essa pessoa no futuro?"></textarea></label>
+      <label for="cp-texto">Carta</label>
+      <div class="cp-folha papel-classico letra-simples" id="cp-folha"><textarea id="cp-texto" rows="9" placeholder="O que você quer dizer para essa pessoa no futuro?"></textarea><div id="cp-desenho" class="oculto"><canvas id="cp-canvas" class="cp-desenho" role="img" aria-label="Área para desenhar com o dedo ou o mouse"></canvas></div></div>
+      <div class="cp-ferramentas oculto" id="cp-ferramentas"><fieldset class="cp-cores cp-tintas"><legend>Cor</legend><label class="cp-cor"><input type="radio" name="cp-tinta" value="0" aria-label="Tinta" checked></label><label class="cp-cor"><input type="radio" name="cp-tinta" value="1" aria-label="Vermelho"></label><label class="cp-cor"><input type="radio" name="cp-tinta" value="2" aria-label="Laranja"></label><label class="cp-cor"><input type="radio" name="cp-tinta" value="3" aria-label="Verde"></label><label class="cp-cor"><input type="radio" name="cp-tinta" value="4" aria-label="Azul"></label><label class="cp-cor"><input type="radio" name="cp-tinta" value="5" aria-label="Rosa"></label></fieldset><fieldset class="cp-cores cp-tracos"><legend>Traço</legend><label class="cp-cor"><input type="radio" name="cp-traco" value="0" checked><span>Fino</span></label><label class="cp-cor"><input type="radio" name="cp-traco" value="1"><span>Médio</span></label><label class="cp-cor"><input type="radio" name="cp-traco" value="2"><span>Grosso</span></label></fieldset><div class="cp-acoes"><button type="button" class="botao secundario pequeno" id="cp-desfazer">Desfazer</button><button type="button" class="botao secundario pequeno" id="cp-limpar">Apagar o desenho</button><span class="cp-nota" id="cp-tinta"></span></div></div>
+      <button type="button" class="botao secundario pequeno" id="cp-desenhar">Pôr um desenho</button>
       <p class="cp-nota" id="cp-sobra"></p>
-      <label for="cp-data">Abre em<input type="date" id="cp-data" required></label>
-      <p class="cp-nota">De amanhã até 5 anos.</p>
+      <label for="cp-data" id="cp-data-rotulo">Abre em<input type="date" id="cp-data" required></label>
+      <p class="cp-nota" id="cp-quando" role="status"></p>
+      <fieldset class="cp-cores cp-papeis"><legend>Papel</legend><label class="cp-cor classico"><input type="radio" name="cp-papel" value="classico" checked><span>Clássico</span></label><label class="cp-cor antigo"><input type="radio" name="cp-papel" value="antigo"><span>Antigo</span></label><label class="cp-cor noite"><input type="radio" name="cp-papel" value="noite"><span>Noite</span></label><label class="cp-cor flores"><input type="radio" name="cp-papel" value="flores"><span>Flores</span></label></fieldset>
+      <fieldset class="cp-cores cp-letras"><legend>Letra</legend><label class="cp-cor simples"><input type="radio" name="cp-letra" value="simples" checked><span>Simples</span></label><label class="cp-cor mao"><input type="radio" name="cp-letra" value="mao"><span>À mão</span></label><label class="cp-cor maquina"><input type="radio" name="cp-letra" value="maquina"><span>Máquina</span></label></fieldset>
       <fieldset class="cp-cores"><legend>Cor do lacre</legend><label class="cp-cor vermelho"><input type="radio" name="cp-cor" value="vermelho" checked><span>Vermelho</span></label><label class="cp-cor azul"><input type="radio" name="cp-cor" value="azul"><span>Azul</span></label><label class="cp-cor verde"><input type="radio" name="cp-cor" value="verde"><span>Verde</span></label><label class="cp-cor dourado"><input type="radio" name="cp-cor" value="dourado"><span>Dourado</span></label></fieldset>
+      <p class="cp-nota" id="cp-gratis"></p>
       <button class="botao largo" type="submit" id="cp-lacrar" disabled></button>
+      <p class="cp-nota" id="cp-falta"></p>
       <p class="g-status" id="cp-status" role="status"></p>
     </form>
     <div>
@@ -29,13 +38,13 @@ scripts: pagina-capsula
   <div class="cartao cp-regras">
     <h2>Antes de escrever, leia</h2>
     <ul>
-      <li><strong>Quem lê:</strong> antes da data, ninguém. A carta é cifrada no seu navegador e a chave só existe no cartão. Nós guardamos a carta sem a chave; quem tem o cartão só recebe a carta no dia.</li>
+      <li><strong>Quem lê:</strong> antes da data, ninguém. A carta, com o desenho, é cifrada no seu navegador e a chave só existe no cartão. Nós guardamos a carta sem a chave; quem tem o cartão só recebe a carta no dia.</li>
       <li><strong>O cartão é a única chave.</strong> Se todos os cartões se perderem, a carta se perde, e nem nós conseguimos abrir. Entregue um, guarde outro.</li>
       <li><strong>Qualquer pessoa com o link</strong> vê o envelope com os nomes e, depois da data, lê a carta.</li>
       <li><strong>Não dá para mudar</strong> nem apagar uma carta lacrada, nem adiantar a data.</li>
       <li><strong>Não mandamos aviso por e-mail.</strong> O botão "Pôr na agenda" cria um lembrete para o dia.</li>
       <li><strong>Depende de este site existir na data.</strong> O Grão é um projeto experimental e não podemos garantir isso por anos. Não guarde aqui testamento, senha ou algo que não possa se perder.</li>
-      <li><strong>Preço:</strong> 5.000 GRAO mais 1.000 por ano de espera (ano começado conta). O GRAO é queimado.</li>
+      <li><strong>Preço:</strong> uma carta por dia é grátis em cada conexão de internet, para você testar. As outras custam 5.000 GRAO mais 1.000 por ano de espera (ano começado conta); para abrir hoje, 5.000. Quem recebe uma carta pode responder de graça, uma vez. O GRAO é queimado.</li>
     </ul>
   </div>
 </div>

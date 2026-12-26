@@ -7,6 +7,7 @@ import { privateKeyToAccount } from '../servidor/node_modules/viem/_esm/accounts
 import { mensagemEntrar } from '../comum/comunidade.js';
 import * as R from '../comum/fazenda.js';
 import * as K from '../comum/capsula.js';
+import { request as httpReq } from 'node:http';
 const Banco = createRequire(new URL('../servidor/package.json', import.meta.url))('better-sqlite3');
 const db = new Banco(process.env.BANCO);
 const API = process.env.API;
@@ -248,8 +249,46 @@ caso('a estação muda depois de 30 dias', (await req('/api/fazenda')).estacao.i
 const chave = K.novaChave(), carta = { texto: 'Olá, Ana! '.repeat(300) + '🌱' };
 const dia = (n) => new Date((agora() + n * 86400 - 3 * 3600) * 1000).toISOString().slice(0, 10);
 const cap = { capa: await K.fechar(chave, 'capa', { para: 'Ana', de: 'Vó' }), corpo: await K.fechar(chave, 'corpo', carta), data: dia(400), cor: 'azul' };
-for (const [n, x] of [['data de hoje', { data: dia(0) }], ['mais de 5 anos', { data: dia(5 * 365 + 10) }], ['dia que não existe', { data: '2027-02-30' }], ['cor', { cor: 'preto' }], ['texto aberto', { corpo: 'Olá Ana' }], ['corpo enorme', { corpo: 'a'.repeat(16) + '.' + 'a'.repeat(13600) }]])
+for (const [n, x] of [['data de ontem', { data: dia(-1) }], ['mais de 5 anos', { data: dia(5 * 365 + 10) }], ['dia que não existe', { data: '2027-02-30' }], ['cor', { cor: 'preto' }], ['texto aberto', { corpo: 'Olá Ana' }], ['corpo enorme', { corpo: 'a'.repeat(16) + '.' + 'a'.repeat(37100) }]])
   caso('cápsula recusa: ' + n, (await req('/api/capsula', { ...cap, ...x })).s === 400);
+{ // carta e desenho no tamanho máximo, com muitas quebras de linha
+  const cheia = { texto: '"\n'.repeat(K.TEXTO_BYTES_MAX / 2), papel: 'noite', letra: 'maquina', desenho: 'A'.repeat(8000) };
+  const r = await req('/api/capsula', { ...cap, corpo: await K.fechar(chave, 'corpo', cheia) });
+  caso('carta cheia com desenho cheio cabe', r.s === 200, r);
+}
+{
+  const { statusCode } = await new Promise((ok) => { const q = httpReq(process.env.API + '/api/capsula', { method: 'POST' }, ok); q.on('error', () => ok({})); q.end(JSON.stringify({ corpo: 'a'.repeat(41 * 1024) })); });
+  caso('pedido acima de 40 KB é recusado', statusCode === 413, statusCode);
+}
+{ // uma grátis por dia por conexão
+  const r0 = await req('/api/capsula'), junto = await Promise.all(Array.from({ length: 6 }, () => req('/api/capsula', { ...cap, gratis: true })));
+  const boas = junto.filter((x) => x.s === 200);
+  caso('grátis: seis pedidos juntos, só um passa', r0.gratis === true && boas.length === 1 && junto.filter((x) => x.s === 409).length === 5, junto);
+  const v = await req('/api/capsula/' + boas[0].id);
+  caso('grátis: já nasce lacrada, sem preço e sem entregar a carta', boas[0].preco === 0 && !boas[0].ref && v.situacao === 'lacrada' && !v.corpo && (await req('/api/capsula')).gratis === false);
+  caso('grátis: o IP não fica junto da carta', db.prepare('SELECT quem FROM capsulas WHERE id = ?').get(boas[0].id).quem === null);
+  const de = (ip, corpo) => fetch(API + '/api/capsula', { method: corpo ? 'POST' : 'GET', headers: { 'x-real-ip': ip }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) }).then(async (x) => ({ s: x.status, ...(await x.json()) }));
+  caso('grátis: data ruim não gasta a carta do dia', (await de('9.9.9.9', { ...cap, data: dia(-1), gratis: true })).s === 400 && (await de('9.9.9.9')).gratis === true);
+  caso('grátis: outra conexão tem a sua', (await de('9.9.9.9', { ...cap, gratis: true })).s === 200 && (await de('9.9.9.9', { ...cap, gratis: true })).s === 409);
+  caso('grátis: o mesmo /64 de IPv6 conta como uma conexão', (await de('2804:14c:1:2:aaaa::1', { ...cap, gratis: true })).s === 200 && (await de('2804:014c:1:2:bbbb:0:0:9')).gratis === false && (await de('2804:14c:1:3::1')).gratis === true);
+  caso('grátis: só vale com true', (await req('/api/capsula', { ...cap, gratis: 'sim' })).preco === 7000);
+  andar(86400); caso('grátis: no dia seguinte tem outra, e o registro de ontem é apagado', (await req('/api/capsula', { ...cap, data: dia(400), gratis: true })).s === 200 && db.prepare('SELECT COUNT(DISTINCT dia) n FROM capsulas_gratis').get().n === 1);
+  cap.data = dia(400);
+}
+{ // carta que abre hoje e resposta grátis
+  const h = await req('/api/capsula', { ...cap, data: dia(0) });
+  caso('para hoje custa 5.000 e, sem pagar, não entrega nada', h.preco === 5000 && !(await req('/api/capsula/' + h.id)).corpo);
+  const resp = (id, x = {}) => req('/api/capsula', { ...cap, data: dia(0), resposta: id, ...x });
+  caso('resposta: não vale para carta sem pagar', (await resp(h.id)).s === 409);
+  queimar(h.ref, 5000);
+  const a = await req('/api/capsula/' + h.id); caso('paga: abre na hora e dá direito a uma resposta grátis', a.situacao === 'aberta' && a.corpo === cap.corpo && a.respostaGratis === true);
+  caso('resposta com data ruim não gasta o direito', (await resp(h.id, { data: dia(-1) })).s === 400 && (await req('/api/capsula/' + h.id)).respostaGratis === true);
+  const rs = await Promise.all(Array.from({ length: 5 }, () => resp(h.id))), boa = rs.filter((x) => x.s === 200);
+  caso('cinco respostas juntas: só uma é grátis', boa.length === 1 && boa[0].preco === 0 && rs.filter((x) => x.s === 409).length === 4 && (await req('/api/capsula/' + h.id)).respostaGratis === false, rs);
+  const ra = await req('/api/capsula/' + boa[0].id); caso('a resposta abre hoje e não dá outra resposta grátis', ra.situacao === 'aberta' && ra.respostaGratis === false && (await resp(boa[0].id)).s === 409);
+  const f = await req('/api/capsula', cap); queimar(f.ref, 7000); await req('/api/capsula/' + f.id);
+  caso('carta ainda lacrada, inexistente ou id estranho não dão resposta grátis', (await resp(f.id)).s === 409 && (await resp('0'.repeat(32))).s === 409 && (await resp("' OR 1=1")).s === 409 && !('respostaGratis' in await req('/api/capsula/' + f.id)));
+}
 let k = await req('/api/capsula', cap);
 caso('carta criada, 2 anos começados: 7.000 GRAO', k.s === 200 && k.preco === 7000 && K.lerCartao(`#${k.id}.${chave}`).id === k.id, k);
 let cv = await req('/api/capsula/' + k.id);
