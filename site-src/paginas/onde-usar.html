@@ -34,5 +34,5 @@ scripts:
     <li><strong>O valor</strong> é pelo menos o preço, e a divisão (quanto queima e quanto vai para os mineradores) é a que você combinou. Se você conta com receber um valor líquido, confira <span class="mono">paraRecebedor</span>.</li>
     <li><strong>Confirmações:</strong> espere alguns blocos da rede Base antes de entregar. O servidor do Grão só mostra um pagamento depois de 50 blocos, uns 10 segundos (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), mas o ideal é ler o evento direto da rede.</li>
   </ol>
-  <p class="aviso"><strong>Nunca mande GRAO direto para o endereço do contrato</strong> (com uma transferência comum, fora da função de pagar). Esse GRAO não é de ninguém: fica parado no contrato para sempre e não volta, nem para quem mandou.</p>
+  <p class="aviso"><strong>Nunca mande GRAO direto para o endereço do contrato</strong> (com uma transferência comum, fora da função de pagar). Esse GRAO não volta para quem mandou: ele entra no caixa do contrato e é usado nos próximos saques, no lugar de GRAO novo.</p>
 </div>

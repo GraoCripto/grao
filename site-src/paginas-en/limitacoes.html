@@ -42,7 +42,7 @@ scripts:
 </div>
 <div class="cartao" style="margin-top:10px">
   <h3>7. Payments and direct transfers</h3>
-  <p class="suave">The contract does not check the order code (<span class="mono">ref</span>) of a payment: the seller is the one who checks that the payment is right (see <a href="/en/onde-usar#lojistas">for merchants</a>). GRAO sent straight to the contract address, outside the pay function, does not go back to anyone: it stays locked in the contract and, in practice, works as burned.</p>
+  <p class="suave">The contract does not check the order code (<span class="mono">ref</span>) of a payment: the seller is the one who checks that the payment is right (see <a href="/en/onde-usar#lojistas">for merchants</a>). GRAO sent straight to the contract address, outside the pay function, does not go back to the sender. It joins the contract's balance and goes out in the next withdrawals instead of new GRAO: whoever withdraws gets exactly what they were already entitled to, nothing more, and that same amount is never created. For the total supply, it works as burned.</p>
 </div>
 <div class="cartao" style="margin-top:10px">
   <h3>8. The contract only stores the latest hash</h3>

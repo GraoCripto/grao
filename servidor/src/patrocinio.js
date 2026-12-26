@@ -67,7 +67,7 @@ const c = { address: config.contrato, abi };
 db.exec(`CREATE TABLE IF NOT EXISTS taxas (
   id INTEGER PRIMARY KEY,
   dia TEXT NOT NULL,          -- dia em Brasília (AAAA-MM-DD)
-  tipo TEXT NOT NULL,         -- 'saque' | 'envio' | 'permit'
+  tipo TEXT NOT NULL,         -- 'saque' | 'envio' | 'permit' | 'cancela' (tira a autorização que sobrou)
   conta TEXT NOT NULL,        -- quem sacou / quem enviou
   para TEXT,                  -- destino do envio
   valor TEXT,                 -- GRAO (wei)
@@ -75,16 +75,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS taxas (
   tx TEXT,
   custo TEXT NOT NULL,        -- wei de ETH: estimado ao enviar, real depois do recibo
   estado TEXT NOT NULL,       -- 'enviada' | 'ok' | 'falhou'
-  pedido TEXT,                -- envio: a mensagem assinada pela pessoa e a assinatura (JSON)
+  pedido TEXT,                -- envio: a mensagem assinada pela pessoa e a assinatura (JSON); permit: o cancelamento assinado, até não precisar mais
   quando INTEGER NOT NULL
 )`);
 db.exec('CREATE INDEX IF NOT EXISTS taxas_dia ON taxas (dia, conta)');
 
 const hojeBrt = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const qContaDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND conta = ? AND tipo = ?");
-const qIpDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND ip = ? AND tipo != 'permit'");
+const qIpDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND ip = ? AND tipo NOT IN ('permit', 'cancela')");
 const qDia = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(CAST(custo AS INTEGER)), 0) gasto FROM taxas WHERE dia = ?");
-const qOpsDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND tipo != 'permit'");
+const qOpsDia = db.prepare("SELECT COUNT(*) n FROM taxas WHERE dia = ? AND tipo NOT IN ('permit', 'cancela')");
 const inserir = db.prepare('INSERT INTO taxas (dia, tipo, conta, para, valor, ip, tx, custo, estado, pedido, quando) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 const atualizar = db.prepare('UPDATE taxas SET custo = ?, estado = ? WHERE tx = ?');
 const qTx = db.prepare('SELECT tipo, conta, para, valor, estado, tx FROM taxas WHERE tx = ?');
@@ -138,7 +138,7 @@ async function custoPrevisto(gas) {
 function acompanhar(hash) {
   leitor.waitForTransactionReceipt({ hash, timeout: 180_000 }).then((r) => {
     atualizar.run((r.gasUsed * r.effectiveGasPrice).toString(), r.status === 'success' ? 'ok' : 'falhou', hash);
-    if (r.status !== 'success') console.error(`taxa: transação ${hash} falhou na rede`);
+    if (r.status !== 'success') { console.error(`taxa: transação ${hash} falhou na rede`); varrerEm(1000); }
   }).catch((e) => console.error(`taxa: sem recibo de ${hash}:`, e.message))
     .finally(() => leitor.getBalance({ address: conta.address }).then((s) => avisarSaldo(s)).catch(() => {}));
 }
@@ -229,8 +229,10 @@ async function sacar(quem, ip, tipo, minimo = 0n) {
 /**
  * Envio sem taxa. `permit` é a assinatura EIP-712 do permit (dono = de, gastador = chave de taxas,
  * valor exato, prazo); `assinatura` é a assinatura da mensagemEnvio(de, para, valor, prazo).
+ * `cancela` ({ permit, prazo }) é uma segunda autorização, de valor ZERO e com o número seguinte: só é
+ * usada se o envio falhar depois da autorização, para ela não ficar aberta (páginas antigas não mandam).
  */
-export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura }, ip) {
+export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura, cancela }, ip) {
   if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
   if (!isAddress(de || '', { strict: false }) || !isAddress(para || '', { strict: false })) throw new Recusa('endereço inválido');
   const d = de.toLowerCase(), pa = para.toLowerCase();
@@ -243,6 +245,12 @@ export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura
   if (prz <= agora + 30n || prz > agora + BigInt(cfg.prazoMaxS)) throw new Recusa('a assinatura venceu ou tem prazo longo demais; tente de novo');
   if (!/^0x[0-9a-fA-F]{130}$/.test(permit || '') || !/^0x[0-9a-fA-F]{130}$/.test(assinatura || '')) throw new Recusa('assinatura inválida');
 
+  let prazoCancela = 0n;
+  if (cancela) {
+    try { prazoCancela = BigInt(cancela.prazo); } catch { throw new Recusa('valor ou prazo inválido'); }
+    if (prazoCancela < prz || prazoCancela > agora + 25n * 3600n || !/^0x[0-9a-fA-F]{130}$/.test(cancela.permit || '')) throw new Recusa('assinatura inválida');
+  }
+
   return naFila(async () => {
     const [saldo, nonce] = await Promise.all([
       leitor.readContract({ ...c, functionName: 'balanceOf', args: [d] }),
@@ -251,19 +259,9 @@ export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura
     if (saldo < v) throw new Recusa('saldo de GRAO insuficiente nessa carteira');
     const okPedido = await verifyMessage({ address: d, message: mensagemEnvio(d, pa, v.toString(), prz.toString()), signature: assinatura }).catch(() => false);
     if (!okPedido) throw new Recusa('a assinatura do pedido não confere', 403);
-    const okPermit = await verifyTypedData({
-      address: d,
-      domain: { name: 'Grão', version: '1', chainId: config.chainId, verifyingContract: config.contrato },
-      types: { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] },
-      primaryType: 'Permit',
-      message: { owner: d, spender: conta.address, value: v, nonce, deadline: prz },
-      signature: permit,
-    }).catch(() => false);
-    if (!okPermit) throw new Recusa('a autorização (permit) não confere', 403);
-
-    const sig = parseSignature(permit);
-    const vSig = Number(sig.v ?? (sig.yParity + 27n));
-    const argsPermit = [d, conta.address, v, prz, vSig, sig.r, sig.s];
+    if (!await permitConfere(d, v, nonce, prz, permit)) throw new Recusa('a autorização (permit) não confere', 403);
+    if (cancela && !await permitConfere(d, 0n, nonce + 1n, prazoCancela, cancela.permit)) throw new Recusa('a autorização (permit) não confere', 403);
+    const argsPermit = argumentosPermit(d, v, prz, permit);
     const gasPermit = await leitor.estimateContractGas({ ...c, functionName: 'permit', args: argsPermit, account: conta });
     const gasEnvio = 90_000n; // transferFrom de ERC-20: ~35 mil; folga para conta nova
     const previsto = await custoPrevisto(gasPermit + gasEnvio);
@@ -272,17 +270,65 @@ export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura
     const pedido = JSON.stringify({ mensagem: mensagemEnvio(d, pa, v.toString(), prz.toString()), assinatura, permit });
     const quando = Math.floor(Date.now() / 1000);
     const hPermit = await escritor.writeContract({ ...c, functionName: 'permit', args: argsPermit, gas: (gasPermit * 13n) / 10n });
-    inserir.run(hojeBrt(), 'permit', d, pa, v.toString(), ip || null, hPermit.toLowerCase(), ((previsto * gasPermit) / (gasPermit + gasEnvio)).toString(), 'enviada', null, quando);
+    inserir.run(hojeBrt(), 'permit', d, pa, v.toString(), ip || null, hPermit.toLowerCase(), ((previsto * gasPermit) / (gasPermit + gasEnvio)).toString(), 'enviada', cancela ? JSON.stringify({ prazo: prazoCancela.toString(), permit: cancela.permit }) : null, quando);
     const rp = await leitor.waitForTransactionReceipt({ hash: hPermit, timeout: 120_000 });
     atualizar.run((rp.gasUsed * rp.effectiveGasPrice).toString(), rp.status === 'success' ? 'ok' : 'falhou', hPermit.toLowerCase());
     if (rp.status !== 'success') throw new Recusa('a rede recusou a autorização; nada foi enviado', 502);
-    const hEnvio = await escritor.writeContract({ ...c, functionName: 'transferFrom', args: [d, pa, v], gas: gasEnvio });
+    let hEnvio;
+    try { hEnvio = await escritor.writeContract({ ...c, functionName: 'transferFrom', args: [d, pa, v], gas: gasEnvio }); } catch (e) {
+      console.error(`taxa: a autorização de ${d} saiu, mas o envio não:`, e.shortMessage || e.message);
+      varrerEm(3000);
+      throw new Recusa('a rede não aceitou o envio; confira o saldo antes de tentar de novo', 502);
+    }
     inserir.run(hojeBrt(), 'envio', d, pa, v.toString(), ip || null, hEnvio.toLowerCase(), ((previsto * gasEnvio) / (gasPermit + gasEnvio)).toString(), 'enviada', pedido, quando);
     console.log(`taxa: envio sem taxa ${formatUnits(v, 18)} GRAO de ${d} para ${pa} ${hEnvio}`);
     acompanhar(hEnvio);
     return { tx: hEnvio, txAutorizacao: hPermit };
   });
 }
+
+const permitConfere = (de, valor, nonce, prazo, signature) => verifyTypedData({
+  address: de,
+  domain: { name: 'Grão', version: '1', chainId: config.chainId, verifyingContract: config.contrato },
+  types: { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] },
+  primaryType: 'Permit',
+  message: { owner: de, spender: conta.address, value: valor, nonce, deadline: prazo },
+  signature,
+}).catch(() => false);
+function argumentosPermit(de, valor, prazo, assinatura) {
+  const s = parseSignature(assinatura);
+  return [de, conta.address, valor, prazo, Number(s.v ?? (s.yParity + 27n)), s.r, s.s];
+}
+
+// Autorização que sobrou: se o envio falhou depois do permit, a chave de taxas ainda poderia mover aquele
+// valor. Aqui ela é zerada com o cancelamento que a própria pessoa já assinou junto com o envio.
+const qSobras = db.prepare(`SELECT id, conta, quando, pedido,
+    (SELECT estado FROM taxas e WHERE e.tipo = 'envio' AND e.conta = p.conta AND e.quando = p.quando) envio
+  FROM taxas p WHERE tipo = 'permit' AND pedido IS NOT NULL`);
+const resolvida = db.prepare('UPDATE taxas SET pedido = NULL WHERE id = ?');
+export async function limparAutorizacoes() {
+  if (!taxasAtivo || !qSobras.all().length) return;
+  await naFila(async () => {
+    for (const p of qSobras.all()) {
+      const agora = Math.floor(Date.now() / 1000), { prazo, permit } = JSON.parse(p.pedido);
+      if (p.envio === 'ok' || Number(prazo) < agora) { resolvida.run(p.id); continue; }
+      if (p.envio === 'enviada' && agora - p.quando < 300) continue; // ainda esperando a rede
+      try {
+        const resta = await leitor.readContract({ ...c, functionName: 'allowance', args: [p.conta, conta.address] });
+        // a RPC pode responder um pouco atrasada: "zero" só vale como resposta final depois de 5 minutos
+        if (resta === 0n) { if (agora - p.quando > 300) resolvida.run(p.id); continue; }
+        const args = argumentosPermit(p.conta, 0n, BigInt(prazo), permit);
+        const gas = await leitor.estimateContractGas({ ...c, functionName: 'permit', args, account: conta });
+        const h = await escritor.writeContract({ ...c, functionName: 'permit', args, gas: (gas * 13n) / 10n });
+        inserir.run(hojeBrt(), 'cancela', p.conta, null, resta.toString(), null, h.toLowerCase(), (await custoPrevisto(gas)).toString(), 'enviada', null, agora);
+        const r = await leitor.waitForTransactionReceipt({ hash: h, timeout: 120_000 });
+        atualizar.run((r.gasUsed * r.effectiveGasPrice).toString(), r.status === 'success' ? 'ok' : 'falhou', h.toLowerCase());
+        if (r.status === 'success') { resolvida.run(p.id); console.log(`taxa: autorização de ${p.conta} que tinha sobrado foi zerada ${h}`); }
+      } catch (e) { console.error(`taxa: não deu para zerar a autorização de ${p.conta}:`, e.shortMessage || e.message); }
+    }
+  });
+}
+const varrerEm = (ms) => { setTimeout(() => limparAutorizacoes().catch((e) => console.error('taxa:', e.message)), ms).unref(); };
 
 // ---------------------------------------------------------- queima sem taxa (Fazenda e Cápsula)
 const ORACULO_L1 = '0x420000000000000000000000000000000000000F'; // na Base, a taxa tem uma parte da rede principal

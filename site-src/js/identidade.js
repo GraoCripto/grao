@@ -182,11 +182,15 @@ export async function assinarEnvio({ contrato, chainId, pagador, para, valor, no
   const i = identidade();
   if (!i) throw new Error('a carteira deste navegador está trancada: digite a senha');
   const de = i.address.toLowerCase();
-  const permit = await i.signTypedData({
+  const autorizar = (value, numero, ate) => i.signTypedData({
     domain: { name: 'Grão', version: '1', chainId, verifyingContract: contrato },
     types: tiposPermit, primaryType: 'Permit',
-    message: { owner: de, spender: pagador, value: BigInt(valor), nonce: BigInt(nonce), deadline: BigInt(prazo) },
+    message: { owner: de, spender: pagador, value, nonce: numero, deadline: BigInt(ate) },
   });
+  const permit = await autorizar(BigInt(valor), BigInt(nonce), prazo);
+  // se o envio falhar depois da autorização, esta segunda (de valor zero) desfaz a primeira
+  const prazoCancela = Number(prazo) + 23 * 3600;
+  const cancela = { prazo: String(prazoCancela), permit: await autorizar(0n, BigInt(nonce) + 1n, prazoCancela) };
   const assinatura = await i.signMessage({ message: `Grão: enviar ${valor} (wei) de GRAO de ${de} para ${para.toLowerCase()} (vale até ${prazo})` });
-  return { de, para: para.toLowerCase(), valor: String(valor), prazo: String(prazo), permit, assinatura };
+  return { de, para: para.toLowerCase(), valor: String(valor), prazo: String(prazo), permit, assinatura, cancela };
 }

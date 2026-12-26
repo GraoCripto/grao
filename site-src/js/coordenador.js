@@ -5,6 +5,7 @@
 //   entrada: { tipo:'iniciar', api, conta, n, duty, gpu } | { tipo:'intensidade', n, duty } | { tipo:'pausar', pausado } | { tipo:'parar' }
 //   saída:   { tipo:'estado', e } | { tipo:'gpu-falhou', erro } | { tipo:'parado', e } | { tipo:'sem-aninhado' }
 //            | { tipo:'guardadas'|'enviadas', minuto, t?, nonces }
+import { comVersao } from './versao.js';
 import { criarCliente } from '../../comum/cliente.js';
 
 let cliente = null;
@@ -20,7 +21,7 @@ self.onmessage = async (ev) => {
       trabalhadores: m.n,
       duty: m.duty,
       criarTrabalhador(aoMensagem) {
-        const w = new Worker(m.gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
+        const w = new Worker(comVersao(m.gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js'));
         w.onmessage = (e) => (e.data.tipo === 'gpu-falhou' ? self.postMessage(e.data) : aoMensagem(e.data));
         return { enviar: (x) => w.postMessage(x), encerrar: () => w.terminate() };
       },

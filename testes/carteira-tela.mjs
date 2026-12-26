@@ -102,6 +102,7 @@ caso('saque sem taxa feito pela tela', /Saque feito/.test(await p.textContent('#
 const graoR = await saldo(R.address);
 caso('o GRAO chegou na carteira do navegador, que não tem ETH', graoR > 0n && (await leitor.getBalance({ address: R.address })) === 0n);
 await p.waitForFunction(() => document.getElementById('cw-grao').textContent !== '—' && document.getElementById('cw-grao').textContent !== '0');
+caso('depois do saque a tela já mostra tudo sacado e não oferece o mesmo saque de novo', (await p.textContent('#c-disponivel')).startsWith('0') && !(await visivel(p, 'c-sacar-gratis')), await p.textContent('#c-disponivel'));
 await p.click('[data-painel="cw-enviar"]');
 await p.fill('#cw-para', Y);
 await p.fill('#cw-valor', '10,5');

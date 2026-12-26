@@ -2,6 +2,7 @@
 // (js/barra-mineracao.js). Quem liga a mineração fica marcado em localStorage ('grao-minerando'), e
 // cada página que abre continua de onde a anterior parou. Só uma aba mina por vez (trava do navegador),
 // e na troca de página as shares ainda não entregues vão para o servidor com sendBeacon.
+import { comVersao } from './versao.js';
 import { criarCliente } from '../../comum/cliente.js';
 import { t } from './util.js';
 
@@ -109,7 +110,7 @@ export function criarMotor(op) {
     return criarCliente({
       api, conta, trabalhadores: o.n, duty: o.duty,
       criarTrabalhador(aoMensagem) {
-        const w = new Worker(o.gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js');
+        const w = new Worker(comVersao(o.gpu ? '/js/trabalhador-gpu.js' : '/js/trabalhador.js'));
         w.onmessage = (ev) => (ev.data.tipo === 'gpu-falhou' ? aoGpuFalhou(ev.data.erro) : aoMensagem(ev.data));
         return { enviar: (msg) => w.postMessage(msg), encerrar: () => w.terminate() };
       },
@@ -120,7 +121,7 @@ export function criarMotor(op) {
   }
 
   let w;
-  try { w = new Worker('/js/coordenador.js'); } catch { w = null; }
+  try { w = new Worker(comVersao('/js/coordenador.js')); } catch { w = null; }
   let reserva = w ? null : naPagina(op); // cliente na página, se o worker não puder criar trabalhadores
   let pausado = false;
   let aoParar = null;

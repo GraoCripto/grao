@@ -53,6 +53,7 @@ The code and comments are in Portuguese (the project started in Brazil).
 | `site-src/` | Website sources (`paginas/` Portuguese, `paginas-en/` English, `js/`, CSS) and the emergency withdrawal page. |
 | `minerador/` | Desktop miner (`minerar.mjs` → `graominer.cjs`), Portuguese/English, for Windows, Linux and Mac. |
 | `vigia/` | The watcher that compares every proposal with the server and cancels a wrong one. |
+| `vigia-fora/` | The independent watcher that runs on GitHub ([GraoCripto/vigia](https://github.com/GraoCripto/vigia)), away from the server. |
 | `scripts/` | `montar.mjs` builds the static site and the miner zip; `conferir.mjs` is the command-line verification. |
 | `testes/` | Unit tests, cheating attempts, local-chain end-to-end tests and Playwright browser tests. |
 
@@ -60,16 +61,20 @@ The code and comments are in Portuguese (the project started in Brazil).
 
 ```bash
 # contract libraries (not in git), then the contract tests
-docker run --rm --user root -v "$PWD":/w -w /w/contrato --entrypoint forge ghcr.io/foundry-rs/foundry:stable install --no-git vectorized/solady foundry-rs/forge-std
+docker run --rm --user root -v "$PWD":/w -w /w/contrato --entrypoint forge ghcr.io/foundry-rs/foundry:stable install --no-git vectorized/solady@v0.1.27 foundry-rs/forge-std@v1.17.0
 docker run --rm --user root -v "$PWD":/w -w /w/contrato --entrypoint forge ghcr.io/foundry-rs/foundry:stable test
 
 # dependencies, website and miner
-docker run --rm -v "$PWD":/w -w /w node:20 sh -c 'npm install && node scripts/montar.mjs'
-docker run --rm -v "$PWD":/w -w /w/servidor node:20 npm install
+docker run --rm -v "$PWD":/w -w /w node:20 sh -c 'npm ci && node scripts/montar.mjs'
+docker run --rm -v "$PWD":/w -w /w/servidor node:20 npm ci
 
 # server (variables: see servidor/src/config.js; never commit the .env)
 docker run -d --name grao-servidor --network host -v "$PWD":/w -w /w/servidor --env-file servidor/.env node:20 node src/index.js
 ```
+
+Every push and pull request runs `.github/workflows/testes.yml`: contract tests, a byte-by-byte check that the
+contract on Base is this code (`testes/contrato-na-rede.mjs`), the site build and end-to-end tests on a local
+chain. Any of them can be run alone, e.g. `sh testes/rodar-reinicio.sh`.
 
 End-to-end test on a local chain: start `anvil` (Foundry image, `--host 127.0.0.1`), deploy the
 contract with `forge create`, start the server with `RPC_URL=http://127.0.0.1:8545 CHAIN_ID=31337

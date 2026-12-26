@@ -23,7 +23,7 @@ import * as fazenda from './fazenda.js';
 import * as capsula from './capsula.js';
 import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
-import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, prepararQueima, mandarQueima, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
+import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, prepararQueima, mandarQueima, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto, limparAutorizacoes } from './patrocinio.js';
 import { exportarFaltantes, lerRegistro } from './registros.js';
 import { pesado } from './pesado.js';
 import { recompensaDoBloco, emissaoAte } from '../../comum/curva.js';
@@ -632,6 +632,7 @@ async function rotinaPublicacao() {
 setInterval(rotinaPublicacao, 30_000);
 // saque automático: depois que um registro novo passa a valer (patrocinio.js)
 setInterval(() => rodarSaquesAuto().catch((e) => console.error('erro no saque automático:', e.shortMessage || e.message)), 30_000);
+setInterval(() => limparAutorizacoes().catch((e) => console.error('taxa:', e.message)), 5 * 60_000);
 setInterval(() => prepararDesafios().catch(() => {}), 2_000);
 prepararDesafios().catch(() => {});
 

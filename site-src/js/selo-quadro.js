@@ -1,5 +1,6 @@
 // O selo de verdade, dentro de um iframe do próprio Grão (ver selo.js): a chave da identidade
 // temporária fica no armazenamento da origem do Grão, fora do alcance do site hospedeiro (M4).
+import { comVersao } from './versao.js';
 import { criarCliente } from '../../comum/cliente.js';
 import { formatarGrao } from '../../comum/curva.js';
 import { criarIdentidade, contaSalva, salvarConta, ehIdentidadeLocal, assinarVinculo } from './identidade.js';
@@ -49,7 +50,7 @@ function iniciar() {
     trabalhadores: 1,
     duty: celular ? 0.3 : 0.5,
     criarTrabalhador(aoMensagem) {
-      const w = new Worker('/js/trabalhador.js');
+      const w = new Worker(comVersao('/js/trabalhador.js'));
       w.onmessage = (ev) => aoMensagem(ev.data);
       return { enviar: (m) => w.postMessage(m), encerrar: () => w.terminate() };
     },

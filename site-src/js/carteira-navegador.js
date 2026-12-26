@@ -55,14 +55,23 @@ function atualizarSenha() {
   $('cw-senha-tirar').classList.toggle('oculto', !com);
 }
 
-export async function atualizarSaldo() {
+/** Depois de um saque ou envio confirmado, `esperarMudar` insiste por até 30 s: a rede pública às vezes
+ *  ainda responde o saldo de antes. */
+export async function atualizarSaldo(esperarMudar = false) {
   const end = enderecoLocal();
   if (!end || $('cw-aberta').classList.contains('oculto')) return;
-  try {
-    const s = await pedir(`/api/saldo/${end.toLowerCase()}`);
-    saldoAtual = BigInt(s.grao);
-    grao4($('cw-grao'), saldoAtual);
-  } catch { $('cw-grao').textContent = '—'; }
+  const antes = saldoAtual;
+  for (let i = 0; ; i++) {
+    let falhou = false;
+    try {
+      const s = await pedir(`/api/saldo/${end.toLowerCase()}`);
+      if (enderecoLocal() !== end) return; // trocou de carteira enquanto esperava
+      saldoAtual = BigInt(s.grao);
+      grao4($('cw-grao'), saldoAtual);
+    } catch { falhou = true; if (!esperarMudar) $('cw-grao').textContent = '—'; }
+    if (!esperarMudar || i >= 14 || (!falhou && saldoAtual !== antes)) return;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
 }
 
 export function desenhar() {
@@ -127,7 +136,7 @@ async function enviar() {
       : t('Enviado, mas a confirmação está demorando. Confira o saldo daqui a pouco.', 'Sent, but the confirmation is taking a while. Check the balance in a moment.');
     linkTx(st, e.chainId, r.tx);
     if (ok) { $('cw-valor').value = ''; }
-    await atualizarSaldo();
+    atualizarSaldo(ok === true);
     aoMudar();
   } catch (err) {
     st.textContent = t('Não foi enviado: ', 'Not sent: ') + erroTxt(err.message);

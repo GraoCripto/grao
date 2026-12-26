@@ -96,4 +96,37 @@ const graoW = await ler('balanceOf', W.address);
 const [a, b] = await Promise.all([post('/api/enviar-sem-taxa', await assinar(W, { para: Y, valor: 5n })), post('/api/sacar-sem-taxa', { conta: Q.address })]);
 caso('envio de W e saque de Q ao mesmo tempo: os dois passam', a.status === 200 && b.status === 200 && (await confirmar(a.tx)) === 'ok' && (await confirmar(b.tx)) === 'ok', { a, b });
 caso('saldos de W e Q batem', (await ler('balanceOf', W.address)) === graoW - 5n && (await ler('balanceOf', Q.address)) === BigInt(b.valor));
+
+// ---- envio que falha depois da autorização: ela não pode ficar aberta
+const naRede = (method, params) => leitor.request({ method, params });
+const { createWalletClient } = await import('../servidor/node_modules/viem/_esm/index.js');
+await naRede('anvil_setBalance', [W.address, '0x' + (10n ** 18n).toString(16)]);
+const doW = createWalletClient({ chain, transport: http(RPC), account: W });
+const comCancela = async (valor) => {
+  const n = BigInt((await get('/api/saldo/' + W.address.toLowerCase())).nonce), base = await assinar(W, { para: Y, valor }), prazo = Number(base.prazo) + 3600;
+  const zero = (spender, value) => W.signTypedData({ domain: { name: 'Grão', version: '1', chainId: 31337, verifyingContract: C }, types: tipos, primaryType: 'Permit', message: { owner: W.address, spender, value, nonce: n + 1n, deadline: BigInt(prazo) } });
+  return { corpo: { ...base, cancela: { prazo: String(prazo), permit: await zero(info.pagador, 0n) } }, prazo, zero };
+};
+{
+  const x = await comCancela(7n);
+  r = await post('/api/enviar-sem-taxa', { ...x.corpo, cancela: { prazo: String(x.prazo), permit: await x.zero(info.pagador, 9n) } });
+  caso('cancelamento que não é de valor zero é recusado', r.status === 403, r);
+  r = await post('/api/enviar-sem-taxa', x.corpo);
+  caso('envio com o cancelamento junto: passa e não sobra autorização', r.status === 200 && (await confirmar(r.tx)) === 'ok' && (await ler('allowance', W.address, info.pagador)) === 0n, r);
+}
+{
+  const tudo = await ler('balanceOf', W.address), x = await comCancela(tudo);
+  // o GRAO sai da carteira de W entre a autorização e o envio
+  let sobrou = false;
+  const espiar = (async () => {
+    while ((await ler('allowance', W.address, info.pagador)) === 0n) await dormir(30);
+    sobrou = true;
+    await doW.writeContract({ address: C, abi: parseAbi(['function transfer(address,uint256) returns (bool)']), functionName: 'transfer', args: [X.address, tudo], gas: 100_000n, maxPriorityFeePerGas: 50n * 10n ** 9n, maxFeePerGas: 100n * 10n ** 9n });
+  })();
+  r = await post('/api/enviar-sem-taxa', x.corpo); await espiar;
+  const fim = r.tx ? await confirmar(r.tx) : 'recusado';
+  caso('o envio falhou com a autorização já dada', sobrou && fim === 'falhou', { r, fim });
+  let resta = 1n; for (let i = 0; i < 40 && resta > 0n; i++) { await dormir(500); resta = await ler('allowance', W.address, info.pagador); }
+  caso('a autorização que sobrou foi zerada sozinha', resta === 0n, { resta });
+}
 console.log(`\n${ok} casos ok (API da taxa grátis)`);

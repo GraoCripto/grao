@@ -34,12 +34,21 @@ const hora = (s) => new Date(s * 1000).toLocaleString(LOCALE, { ...(EN ? {} : { 
 
 let atual = null; // { conta, destino }
 let carteira = null; // { conta, wallet, leitor }
+// o que esta página já viu sacado, por conta. Esse número nunca diminui no contrato: se a rede pública
+// responder atrasada logo depois de um saque, vale o maior (e o botão não oferece o mesmo saque de novo)
+const jaSacado = new Map();
+function maisNovo(conta, lido) {
+  const visto = jaSacado.get(conta);
+  const v = lido === null ? visto ?? null : visto !== undefined && visto > lido ? visto : lido;
+  if (v !== null) jaSacado.set(conta, v);
+  return v;
+}
 
 async function consultar() {
   const c = $('c-endereco').value.trim();
   if (!ehEndereco(c)) { $('c-endereco').focus(); return; }
   const [r, e] = await Promise.all([pedir(`/api/conta/${c.toLowerCase()}`), estado(true)]);
-  atual = { conta: r.conta, destino: r.destino, estado: e };
+  atual = { conta: r.conta, destino: r.destino, estado: e, sacado: null };
   $('c-resultado').classList.remove('oculto');
   grao4('c-minerado', r.minerado);
   $('c-blocos').textContent = inteiro(r.blocos);
@@ -57,10 +66,12 @@ async function consultar() {
       sacado = await leitor.readContract({ address: e.contrato, abi, functionName: 'sacado', args: [r.destino] });
     } catch { sacado = null; }
   }
+  if (e.contrato) sacado = maisNovo(r.destino, sacado);
   const pendente = acumulado > confirmado ? acumulado - confirmado : 0n;
   grao4('c-pendente', pendente);
   grao4('c-disponivel', sacado === null ? confirmado : confirmado > sacado ? confirmado - sacado : 0n);
   grao4('c-sacado', sacado);
+  atual.sacado = sacado;
   atual.disponivel = sacado === null ? null : confirmado > sacado ? confirmado - sacado : 0n;
   // quando o pendente libera: cada registro que espera libera a diferença para o anterior
   const lib = (r.liberacoes || []).map((x) => ({ ...x, total: BigInt(x.total) }));
@@ -108,20 +119,22 @@ $('c-sacar-gratis').onclick = async () => {
   b.disabled = true;
   try {
     st.textContent = t('Enviando o saque (o Grão paga a taxa)…', 'Sending the withdrawal (Grão pays the fee)…');
-    const r = await pedir('/api/sacar-sem-taxa', { conta: atual.destino });
+    const destino = atual.destino, antes = atual.sacado;
+    const r = await pedir('/api/sacar-sem-taxa', { conta: destino });
     let fim = null;
     for (let i = 0; i < 60 && fim === null; i++) {
       const s = await pedir(`/api/taxas/tx/${r.tx}`).catch(() => null);
       if (s && s.estado !== 'enviada') fim = s.estado === 'ok';
       else await new Promise((ok) => setTimeout(ok, 2000));
     }
+    if (fim && antes !== null) maisNovo(destino, antes + BigInt(r.valor));
     await consultar().catch(() => {});
     st.textContent = fim === true ? t(`Saque feito! ${formatarGrao(r.valor, 4)} GRAO foram para ${atual.destino}.`, `Withdrawal done! ${formatarGrao(r.valor, 4)} GRAO went to ${atual.destino}.`)
       : fim === false ? t('A rede recusou o saque (normalmente porque saiu um registro novo nessa hora). Clique em Consultar e tente de novo.', 'The network rejected the withdrawal (usually because a new registration came out at that moment). Click Look up and try again.')
       : t('O saque foi enviado, mas a confirmação está demorando. Confira daqui a pouco clicando em Consultar.', 'The withdrawal was sent, but the confirmation is taking a while. Check again in a moment by clicking Look up.');
     const url = exploradorTx(atual.estado.chainId, r.tx);
     if (url) { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; a.textContent = t('Ver na rede', 'View on chain'); st.append(' ', a); }
-    atualizarSaldo();
+    atualizarSaldo(fim === true && destino === (enderecoLocal() || '').toLowerCase());
   } catch (e) {
     st.textContent = t('Saque sem taxa não realizado: ', 'Fee-free withdrawal failed: ') + erroTxt(e.message);
   } finally { b.disabled = false; }
@@ -227,7 +240,7 @@ async function verSaque() {
   if (!atual || !atual.estado.contrato) { st.textContent = t('O contrato ainda não foi publicado.', 'The contract has not been deployed yet.'); return; }
   const p = await pedir(`/api/prova/${atual.destino}`).catch(() => null);
   if (!p || !p.prova) { st.textContent = t('Ainda não há nada confirmado no contrato para essa carteira. O que você minera entra num registro e confirma 500 blocos (8h20) depois.', 'Nothing is confirmed in the contract for this wallet yet. What you mine goes into a registration and confirms 500 blocks (8h20) later.'); return; }
-  const ja = await carteira.leitor.readContract({ address: atual.estado.contrato, abi, functionName: 'sacado', args: [atual.destino] });
+  const ja = maisNovo(atual.destino, await carteira.leitor.readContract({ address: atual.estado.contrato, abi, functionName: 'sacado', args: [atual.destino] }));
   const disponivel = BigInt(p.total) - ja;
   if (disponivel <= 0n) { st.textContent = t(`Nada novo para sacar. Você já sacou ${formatarGrao(ja, 4)} GRAO; o pendente fica disponível quando confirmar.`, `Nothing new to withdraw. You already withdrew ${formatarGrao(ja, 4)} GRAO; the pending amount becomes available when it confirms.`); return; }
   saque = p;
@@ -284,6 +297,7 @@ $('c-sacar').onclick = async () => {
       }
       st.textContent = t('Saiu um registro novo: atualizei a prova. Confirme na sua carteira…', 'A new registration came out: the proof was updated. Confirm in your wallet…');
     }
+    const destino = atual.destino, total = BigInt(saque.total);
     hash = await enviarSaque();
     if (!hash || !/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error(t('a carteira não devolveu a transação', 'the wallet did not return the transaction'));
     mostrar(t('Enviado, esperando a rede confirmar…', 'Sent, waiting for the network to confirm…'));
@@ -297,6 +311,7 @@ $('c-sacar').onclick = async () => {
       if (!resultado && (await lerSacado().catch(() => antes)) > antes) resultado = 'success';
       if (!resultado) await new Promise((ok) => setTimeout(ok, 3000));
     }
+    if (resultado === 'success') { maisNovo(destino, total); atualizarSaldo(destino === (enderecoLocal() || '').toLowerCase()); }
     await consultar().catch(() => {}); // atualiza os números e o botão
     if (resultado === 'success') mostrar(t('Saque feito! O GRAO já está na sua carteira.', 'Withdrawal done! The GRAO is in your wallet.'));
     else if (resultado) { await verSaque().catch(() => {}); mostrar(t('A rede recusou o saque (normalmente porque saiu um registro novo bem nessa hora). Nada foi descontado além da taxa; a prova já foi atualizada, é só clicar em Sacar de novo.', 'The network rejected the withdrawal (usually because a new registration came out at that exact moment). Nothing was charged except the fee; the proof is already updated, just click Withdraw again.')); }

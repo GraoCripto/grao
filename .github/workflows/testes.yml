@@ -1,0 +1,67 @@
+# Testes automáticos a cada mudança no código. Tudo em rede local (anvil), com chaves de teste públicas:
+# nenhum segredo do repositório é usado e nada encosta em GRAO ou ETH reais.
+name: Testes
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FOUNDRY: ghcr.io/foundry-rs/foundry:stable
+jobs:
+  contrato:
+    name: Contrato (testes e comparação com o publicado na Base)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci --ignore-scripts
+      - name: Compilar e testar
+        run: |
+          docker run --rm --user root -v "$PWD":/w -w /w/contrato --entrypoint sh $FOUNDRY -c \
+            'forge install --no-git vectorized/solady@v0.1.27 foundry-rs/forge-std@v1.17.0 && forge test && forge build'
+      - name: O contrato na Base é este código
+        run: node testes/contrato-na-rede.mjs
+
+  codigo:
+    name: Regras e montagem do site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci && npm ci --prefix servidor
+      - name: Testes de regras
+        run: for t in unidade livro-unidade horario eventos; do echo "== $t"; node testes/$t.mjs || exit 1; done
+      - name: Montar o site e o minerador
+        run: node scripts/montar.mjs && test -s site/index.html && test -s site/download/graominer.zip
+
+  rede-local:
+    name: Rede local (${{ matrix.teste }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        teste: [vigias, reinicio, publicacao-segura, diario-conferir, queda, sem-carteira, mensagem, fazenda, comunidade, desafio, carteira, barra]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci && npm ci --prefix servidor && npm ci --prefix testes
+      - name: Compilar o contrato, o site e o vigia
+        run: |
+          docker run --rm --user root -v "$PWD":/w -w /w/contrato --entrypoint sh $FOUNDRY -c \
+            'forge install --no-git vectorized/solady@v0.1.27 foundry-rs/forge-std@v1.17.0 && forge build' > /dev/null
+          node scripts/montar.mjs
+          sh vigia-fora/montar.sh
+      - name: Rodar
+        run: sudo sh testes/rodar-${{ matrix.teste }}.sh

@@ -144,7 +144,12 @@ await pararMineracao();
 minerar({ [A]: 5, [B]: 1 });
 assert.equal(await pub.publicarEpoca(), null);
 const perdida = pendente().tx;
-await anvil('anvil_dropTransaction', [perdida]);
+// o anvil às vezes não tira a transação na primeira vez: confirma que ela sumiu antes de seguir
+for (let i = 0; ; i++) {
+  await anvil('anvil_dropTransaction', [perdida]).catch(() => null);
+  if (!(await anvil('eth_getTransactionByHash', [perdida])) && Number((await anvil('txpool_status')).pending) === 0) break;
+  assert.ok(i < 20, 'o anvil não descartou a transação'); await dormir(250);
+}
 await voltarMineracao();
 assert.equal(await pub.cuidarDaPendente(), null, 'antes do tempo de espera, continua esperando');
 await dormir(Number(process.env.ESPERA_PENDENTE_S) * 1000 + 1000);

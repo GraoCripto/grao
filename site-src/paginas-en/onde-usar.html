@@ -34,5 +34,5 @@ scripts:
     <li><strong>The amount</strong> is at least the price, and the split (how much is burned and how much goes to miners) is the one you agreed on. If you count on receiving a net amount, check <span class="mono">paraRecebedor</span> (to receiver).</li>
     <li><strong>Confirmations:</strong> wait a few Base blocks before delivering. The Grão server only shows a payment after 50 blocks, about 10 seconds (<span class="mono">/api/pagamento/&lt;ref&gt;</span>), but ideally read the event straight from the network.</li>
   </ol>
-  <p class="aviso"><strong>Never send GRAO straight to the contract address</strong> (with a plain transfer, outside the pay function). That GRAO belongs to nobody: it stays locked in the contract forever and does not come back, not even to the sender.</p>
+  <p class="aviso"><strong>Never send GRAO straight to the contract address</strong> (with a plain transfer, outside the pay function). That GRAO does not come back to the sender: it joins the contract's balance and is used in the next withdrawals instead of new GRAO.</p>
 </div>
