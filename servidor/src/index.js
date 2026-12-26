@@ -6,7 +6,7 @@ import { verifyMessage, isAddress } from 'viem';
 import { config } from './config.js';
 import { atividade } from './agora.js';
 import { db, lerEstado, ganhoDe } from './db.js';
-import { minutoAtual, desafioDoMinuto, receberShares, fecharMinutos, trabalhoAberto, hex, agoraS, preencherHashes, tDaConta } from './minerio.js';
+import { minutoAtual, desafioDoMinuto, receberShares, fecharMinutos, recuperarAbertos, trabalhoAberto, hex, agoraS, preencherHashes, tDaConta } from './minerio.js';
 import { publicarEpoca, cuidarDaPendente, conferirNaPartida, prova, ultimaEpoca, propostaEsperando, propostasEsperando, liberacoes, ativo, leitor, abi as abiGrao } from './publicacao.js';
 import { mensagemVinculo, vinculoDe, gravarVinculo } from './diario.js';
 import { motivo } from './eventos.js';
@@ -613,6 +613,8 @@ const servidor = http.createServer(async (req, res) => {
 
 // ------------------------------------------------------------ rotinas
 
+const recuperadas = recuperarAbertos();
+if (recuperadas) console.log(`trabalho dos minutos abertos recuperado: ${recuperadas} share(s)`);
 setInterval(() => {
   try {
     const n = fecharMinutos();

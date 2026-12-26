@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createPublicClient, createWalletClient, http as httpViem, parseEther, formatEther } from '../servidor/node_modules/viem/_esm/index.js';
 import { privateKeyToAccount, generatePrivateKey } from '../servidor/node_modules/viem/_esm/accounts/index.js';
+import { UNISWAP, txTroca, abiPermit2 } from '../comum/troca.js';
 import { base } from '../servidor/node_modules/viem/_esm/chains/index.js';
 
 const RPC = process.env.RPC_URL, PORTA = 3097;
@@ -40,14 +41,19 @@ const b = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
 const erros = [];
 let ok = 0;
 const caso = (nome, cond, extra) => { assert.ok(cond, nome + (extra !== undefined ? ' — ' + extra : '')); console.log('ok  ', nome); ok++; };
-let recusar = false;
+let recusar = false, semPreco = false;
+const enviadas = []; // transações que chegaram à carteira
 
 async function abrir(caminho, vp = { width: 1280, height: 900 }, esquema = 'light') {
   const p = await b.newPage({ viewport: vp, colorScheme: esquema });
   p.on('pageerror', (e) => erros.push(caminho + ': ' + e.message));
-  p.on('console', (m) => { if (m.type() === 'error') erros.push(caminho + ' console: ' + m.text()); });
+  // falha de carregamento: só conta a de arquivo do site (a API mínima daqui não tem tudo, e o 500 da rede é simulado)
+  p.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) erros.push(caminho + ' console: ' + m.text()); });
+  p.on('response', (r) => { const u = new URL(r.url()); if (r.status() >= 400 && u.port === String(PORTA) && !u.pathname.startsWith('/api/')) erros.push(`${caminho} arquivo: ${r.status()} ${u.pathname}`); });
   p.on('dialog', (d) => d.accept());
+  await p.route((u) => u.href.startsWith(RPC), (r) => (semPreco && /c815641c/.test(r.request().postData() || '') ? r.fulfill({ status: 500, body: '{}' }) : r.continue())); // getSlot0
   await p.exposeFunction('__enviarTx', async (tx) => {
+    enviadas.push(tx);
     if (recusar) throw Object.assign(new Error('User rejected'), { code: 4001 });
     return carteira.sendTransaction({ to: tx.to, data: tx.data, value: tx.value ? BigInt(tx.value) : 0n });
   });
@@ -85,7 +91,7 @@ caso('mostra o preço atual da pool', /^1 ETH = [\d.]+ GRAO$/.test(await txt(p, 
 await p.fill('#tr-valor', '0,00005');
 await esperarSaida(p);
 caso('cota 0,00005 ETH antes de conectar', /^[\d.]+,?\d*$/.test(await txt(p, '#tr-saida')) && !(await p.isVisible('#tr-trocar')), await txt(p, '#tr-saida'));
-caso('sem aviso, a caixa "Entendi" fica escondida', !(await p.isVisible('#tr-entendi-caixa')) && !(await p.isVisible('#tr-aviso')));
+caso('sem aviso, a caixa "Entendi" fica escondida', !(await p.isVisible('#tr-entendi-caixa')) && !(await p.isVisible('#tr-aviso')), await txt(p, '#tr-aviso'));
 caso('mostra preço, diferença e mínimo', /GRAO/.test(await txt(p, '#tr-preco')) && /%/.test(await txt(p, '#tr-impacto')) && /GRAO$/.test(await txt(p, '#tr-minimo')));
 
 // 2. conecta e compra
@@ -132,6 +138,35 @@ await esperarStatus(p, /Cancelado/);
 recusar = false;
 caso('cancelar na carteira: avisa e nada muda', (await saldoGrao()) === gAntes);
 
+// 5b. sem conseguir ler o preço da pool não troca: nem ao cotar, nem na hora de mandar
+await p.fill('#tr-valor', '0,0002'); await esperarSaida(p);
+await p.waitForFunction(() => !document.getElementById('tr-trocar').disabled);
+let n0 = enviadas.length; semPreco = true;
+await p.click('#tr-trocar'); await esperarStatus(p, /Nada foi enviado/);
+caso('preço ilegível na hora de mandar: nada é enviado', enviadas.length === n0, await txt(p, '#tr-status'));
+await p.waitForFunction(() => /não dá para saber se esta troca é justa/.test(document.getElementById('tr-aviso').textContent), null, { timeout: 30_000 });
+caso('preço ilegível ao cotar: avisa e trava o botão', await p.isDisabled('#tr-trocar'));
+semPreco = false;
+
+// 5c. o preço piora depois da cotação (outra pessoa compra antes): não manda, mostra a cotação nova
+await p.fill('#tr-valor', '0,0003'); await esperarSaida(p);
+await p.waitForFunction(() => !document.getElementById('tr-trocar').disabled);
+const antesDoPreco = await txt(p, '#tr-saida'); n0 = enviadas.length;
+{
+  const G = privateKeyToAccount(generatePrivateKey());
+  await l.request({ method: 'anvil_setBalance', params: [G.address, '0x' + parseEther('10').toString(16)] });
+  const v = parseEther('0.004'), tx = txTroca({ chainId: 8453, grao: GRAO, compra: true, valor: v, minimo: 0n, prazo: Math.floor(Date.now() / 1000) + 1200 });
+  const h = await createWalletClient({ chain, transport: httpViem(RPC), account: G }).sendTransaction(tx);
+  assert.equal((await l.waitForTransactionReceipt({ hash: h })).status, 'success');
+}
+await p.click('#tr-trocar'); await esperarStatus(p, /O preço mudou desde a cotação/);
+await esperarSaida(p);
+caso('preço piorou além da tolerância: nada é enviado e a tela mostra o valor novo', enviadas.length === n0 && (await txt(p, '#tr-saida')) !== antesDoPreco, `${antesDoPreco} -> ${await txt(p, '#tr-saida')}`);
+
+// 5d. mudar o valor derruba a cotação antiga na hora
+await p.waitForFunction(() => !document.getElementById('tr-trocar').disabled);
+caso('valor novo: o botão trava até a cotação nova chegar', await p.evaluate(() => { const v = document.getElementById('tr-valor'); v.value = '0,0004'; v.dispatchEvent(new Event('input')); return document.getElementById('tr-trocar').disabled; }));
+
 // 6. venda: autorização na 1ª vez e troca
 await p.click('#tr-vender');
 caso('vender: moedas trocam de lugar', (await txt(p, '#tr-moeda-entra')) === 'GRAO' && (await txt(p, '#tr-moeda-sai')) === 'ETH' && (await p.isVisible('#tr-tudo')));
@@ -144,6 +179,11 @@ caso('pede autorização antes da 1ª venda e trava Vender', await p.isDisabled(
 await p.click('#tr-autorizar');
 await esperarStatus(p, /Autorizado|recusou|Não deu/);
 caso('autorização feita', /Autorizado/.test(await txt(p, '#tr-status')), await txt(p, '#tr-status'));
+{
+  const [qtd, vence] = await l.readContract({ address: UNISWAP[8453].permit2, abi: abiPermit2, functionName: 'allowance', args: [A.address, GRAO, UNISWAP[8453].router] });
+  const falta = Number(vence) - Date.now() / 1000;
+  caso('autorização só do valor da venda e por 1 hora', qtd === parseEther(vender.replace(',', '.')) && falta > 3000 && falta <= 3700, `${formatEther(qtd)} por ${Math.round(falta)} s`);
+}
 await p.waitForFunction(() => document.getElementById('tr-autorizar').classList.contains('oculto') && !document.getElementById('tr-trocar').disabled, null, { timeout: 30_000 });
 const e0 = await l.getBalance({ address: A.address });
 await p.click('#tr-trocar');
@@ -181,9 +221,7 @@ p = await abrir('/');
 caso('início: botões de comprar e vender levam a /trocar', (await p.locator('a[href="/trocar"]').count()) >= 2);
 await p.close();
 
-// na página inicial o servidor mínimo não tem /api/mercado etc.: 404 esperado só lá
-const reais = erros.filter((x) => !(x.startsWith('/ console:') && /status of 404/.test(x)));
-caso('nenhum erro no navegador (inclui a trava de segurança CSP)', reais.length === 0, reais.join(' | '));
+caso('nenhum erro no navegador (inclui a trava de segurança CSP)', erros.length === 0, erros.join(' | '));
 await b.close();
 srv.close();
 console.log(`\n${ok} casos ok`);

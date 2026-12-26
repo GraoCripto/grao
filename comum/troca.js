@@ -4,8 +4,8 @@
 // Contratos oficiais da Uniswap na Base (os mesmos que o app.uniswap.org usa):
 //   - V4Quoter: simula a troca e diz quanto sai (só leitura);
 //   - Universal Router: faz a troca (comando V4_SWAP + SWEEP para devolver ETH que sobrar);
-//   - Permit2: autorização de gasto de GRAO na venda (1ª vez: approve do GRAO para o Permit2 e
-//     Permit2.approve para o Universal Router).
+//   - Permit2: autorização de gasto de GRAO na venda (Permit2.approve para o Universal Router, em
+//     cada venda: só o valor dela e por 1 hora).
 // A pool: ETH (moeda 0, endereço zero) / GRAO (moeda 1), tarifa 0,9% (9000), tickSpacing 90, sem hook.
 import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, parseAbiParameters } from 'viem';
 
@@ -58,7 +58,6 @@ export const abiPermit2 = parseAbi([
 ]);
 
 const MAX_UINT256 = 2n ** 256n - 1n;
-const MAX_UINT160 = 2n ** 160n - 1n;
 const MAX_UINT128 = 2n ** 128n - 1n;
 
 /** Simula a troca no V4Quoter. compra = true: ETH -> GRAO; false: GRAO -> ETH. Devolve o que sai (wei). */
@@ -82,6 +81,13 @@ export async function cotar(leitor, chainId, grao, compra, valor) {
 /** Mínimo aceito com a tolerância (bps = centésimos de %: 300 = 3%). */
 export function minimoCom(saida, bps) {
   return (saida * BigInt(10000 - bps)) / 10000n;
+}
+
+/** Quantos % abaixo do preço atual da pool sai a troca (null se o preço não foi lido: aí não se troca). */
+export function impactoDe(compra, valor, saida, spot) {
+  if (!Number.isFinite(spot) || spot <= 0 || saida <= 0n) return null;
+  const porEth = compra ? Number(saida) / Number(valor) : Number(valor) / Number(saida);
+  return Math.max(0, (compra ? 1 - porEth / spot : 1 - spot / porEth) * 100);
 }
 
 /**
@@ -120,7 +126,8 @@ export function txTroca({ chainId, grao, compra, valor, minimo, prazo }) {
 
 /**
  * Autorizações que faltam para vender `valor` GRAO: lista de { tipo, tx } (0, 1 ou 2 itens).
- * 1) GRAO.approve(Permit2, ilimitado)   2) Permit2.approve(GRAO, router, ilimitado, 30 dias)
+ * 1) GRAO.approve(Permit2): o contrato do GRAO já dá essa sozinho, então na prática nunca é pedida;
+ * 2) Permit2.approve(GRAO, router, só o valor desta venda, por 1 hora).
  */
 export async function passosVenda(leitor, chainId, grao, conta, valor, agora) {
   const u = UNISWAP[chainId];
@@ -131,8 +138,8 @@ export async function passosVenda(leitor, chainId, grao, conta, valor, agora) {
   }
   const [qtd, vence] = await leitor.readContract({ address: u.permit2, abi: abiPermit2, functionName: 'allowance', args: [conta, grao, u.router] });
   if (qtd < valor || Number(vence) < agora + 600) {
-    const expira = agora + 30 * 24 * 3600;
-    passos.push({ tipo: 'permit2', tx: { to: u.permit2, data: encodeFunctionData({ abi: abiPermit2, functionName: 'approve', args: [grao, u.router, MAX_UINT160, expira] }), value: 0n } });
+    const expira = agora + 3600;
+    passos.push({ tipo: 'permit2', tx: { to: u.permit2, data: encodeFunctionData({ abi: abiPermit2, functionName: 'approve', args: [grao, u.router, valor, expira] }), value: 0n } });
   }
   return passos;
 }

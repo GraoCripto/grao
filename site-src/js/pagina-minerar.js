@@ -1,5 +1,5 @@
 import { $, pedir, estado, ehEndereco, formatarGrao, taxa, el, inteiro, hora, curto, t, LOCALE, link, erroTxt } from './util.js';
-import { criarIdentidade, contaSalva, salvarConta, ehIdentidadeLocal } from './identidade.js';
+import { criarIdentidade, contaSalva, salvarConta, ehIdentidadeLocal, copiaGuardada } from './identidade.js';
 import { ehCelular, modos, criarMotor, lerMineracao, salvarMineracao, CHAVE_MINERANDO, prefereGpu, salvarPrefGpu, continuarEscondida, salvarContinuarEscondida, temPlaca, pegarTrava } from './motor.js';
 import { mostrarConversas } from './conversas.js';
 
@@ -30,10 +30,11 @@ function definirConta(c, local) {
   $('m-avatar').style.background = `conic-gradient(from 45deg, ${cor(0)}, ${cor(1)}, ${cor(2)}, ${cor(0)})`;
   $('m-selo-conta').textContent = local ? t('Carteira deste navegador', 'This browser\'s wallet') : t('Sua carteira', 'Your wallet');
   $('m-selo-conta').classList.toggle('temporaria', local);
-  $('m-tipo-conta').classList.toggle('alerta', local);
   $('m-tipo-conta').replaceChildren(...(local
-    ? [el('strong', {}, t('Não é a sua MetaMask. ', 'This is not your MetaMask. ')), t('Ela só existe neste navegador: se você limpar os dados, ela some. Para sacar, ligue-a à sua carteira em ', 'It only exists in this browser: if you clear your data, it is gone. To withdraw, link it to your wallet on '), el('a', { href: link('/carteira') }, t('Minha carteira', 'My wallet')), t(' ou troque pelo endereço da sua MetaMask.', ' or switch to your MetaMask address.')]
+    ? [el('strong', {}, t('Não é a sua MetaMask. ', 'This is not your MetaMask. ')), t('É uma carteira só sua, guardada neste navegador. Você saca e envia sem taxa em ', 'It is a wallet of your own, kept in this browser. You withdraw and send without fees on '), el('a', { href: link('/carteira') }, t('Minha carteira', 'My wallet')), t('. Se preferir, troque pelo endereço da sua MetaMask.', '. If you prefer, switch to your MetaMask address.')]
     : [t('O GRAO minerado vai direto para este endereço.', 'The GRAO you mine goes straight to this address.')]));
+  // sem a cópia das palavras, limpar o navegador perde o GRAO: lembra até a pessoa confirmar que anotou
+  $('m-guardar').classList.toggle('oculto', !local || copiaGuardada());
   $('m-iniciar').disabled = false;
   atualizarSaldo();
 }
@@ -48,7 +49,11 @@ $('m-copiar').onclick = async () => {
   try { await navigator.clipboard.writeText(conta); $('m-copiar').textContent = '✓'; setTimeout(() => { $('m-copiar').textContent = '⧉'; }, 1500); } catch {}
 };
 $('m-endereco').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('m-usar').click(); });
-$('m-sem-carteira').onclick = () => definirConta(criarIdentidade().address, true);
+$('m-sem-carteira').onclick = () => {
+  $('m-sem-carteira-erro').textContent = '';
+  try { definirConta(criarIdentidade().address, true); }
+  catch (e) { $('m-sem-carteira-erro').textContent = t('Não deu para criar: ', 'Could not create it: ') + erroTxt(e.message); }
+};
 $('m-trocar').onclick = async () => {
   if (motor || remoto) await parar();
   conta = null;

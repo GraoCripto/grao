@@ -28,6 +28,7 @@ scripts: pagina-minerar
       <p class="dica">O endereço aparece no topo da MetaMask e começa com <span class="mono">0x</span>. Nunca é pedida senha, chave ou as 12 palavras.</p>
       <div class="separador"><span>ou</span></div>
       <button class="botao secundario largo" id="m-sem-carteira">Começar sem carteira</button>
+      <p class="erro-texto" id="m-sem-carteira-erro" role="alert"></p>
       <p class="dica">O navegador cria uma <strong>carteira GRAO só sua</strong>, guardada nele mesmo. Dá para sacar e enviar sem taxa na página <a href="/carteira">Minha carteira</a>; lá você também anota as 12 palavras de segurança.</p>
     </div>
     <div id="m-com-conta" class="oculto">
@@ -40,6 +41,7 @@ scripts: pagina-minerar
         <button class="botao-icone" id="m-copiar" title="Copiar endereço" aria-label="Copiar endereço">⧉</button>
       </div>
       <p class="conta-aviso" id="m-tipo-conta"></p>
+      <p class="aviso oculto" id="m-guardar"><strong>Guarde a cópia de segurança desta carteira.</strong> Só ela recupera o seu GRAO se o navegador for limpo ou o aparelho quebrar. <a href="/carteira">Ver e anotar as minhas palavras</a></p>
       <button class="botao secundario" id="m-trocar">Trocar endereço</button>
     </div>
   </div>

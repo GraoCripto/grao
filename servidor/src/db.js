@@ -7,6 +7,12 @@ fs.mkdirSync(path.dirname(config.banco), { recursive: true });
 export const db = new Database(config.banco);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
+/** Gravação que não pode se perder nem se faltar energia: espera o disco confirmar antes de seguir.
+ *  (No modo NORMAL, uma queda da máquina pode levar as últimas gravações.) Usar FORA de transação. */
+export function gravarFirme(f) {
+  db.pragma('synchronous = FULL');
+  try { return f(); } finally { db.pragma('synchronous = NORMAL'); }
+}
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS blocos (

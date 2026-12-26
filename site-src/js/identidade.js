@@ -8,7 +8,7 @@
 // Carteiras criadas aqui têm 12 palavras no padrão das outras carteiras (mesmo caminho da MetaMask):
 // importando as palavras em qualquer carteira, aparece o mesmo endereço. Identidades antigas não
 // têm palavras: a cópia de segurança delas é a própria chave secreta.
-import { generatePrivateKey, privateKeyToAccount, generateMnemonic, mnemonicToAccount, english } from 'viem/accounts';
+import { privateKeyToAccount, generateMnemonic, mnemonicToAccount, english } from 'viem/accounts';
 import { toHex } from 'viem';
 
 const CHAVE = 'grao.identidade';
@@ -45,15 +45,14 @@ export function identidade() {
   return pk ? privateKeyToAccount(pk) : null;
 }
 
-/** Usada pela mineração: devolve a carteira existente (mesmo trancada) ou cria uma identidade simples. */
+/** Usada pela mineração: devolve a carteira existente (mesmo trancada) ou cria uma com 12 palavras.
+ *  Dá erro se o navegador não deixa guardar: minerar para uma chave que vai sumir perderia o GRAO. */
 export function criarIdentidade() {
   const existente = identidade();
   if (existente) return existente;
   const end = enderecoLocal();
   if (end) return { address: end };
-  const pk = generatePrivateKey();
-  gravar(CHAVE, pk);
-  return privateKeyToAccount(pk);
+  return { address: criarCarteira() };
 }
 
 /** Carteira nova com 12 palavras. Não troca uma carteira que já existe. */
@@ -62,8 +61,9 @@ export function criarCarteira() {
   const frase = generateMnemonic(english);
   const conta = mnemonicToAccount(frase);
   const pk = toHex(conta.getHdKey().privateKey);
-  if (!gravar(CHAVE, pk) || !gravar(CARTEIRA, JSON.stringify({ endereco: conta.address, frase }))) {
-    gravar(CHAVE, null);
+  // grava e lê de volta: alguns navegadores aceitam a gravação e não guardam nada
+  if (!gravar(CARTEIRA, JSON.stringify({ endereco: conta.address, frase })) || !gravar(CHAVE, pk) || ler(CHAVE) !== pk || lerCarteira()?.frase !== frase) {
+    gravar(CHAVE, null); gravar(CARTEIRA, null);
     throw new Error('este navegador não deixa guardar dados (janela anônima?); a carteira não foi criada');
   }
   return conta.address;

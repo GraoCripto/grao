@@ -3,7 +3,7 @@
 import { createPublicClient, custom, http, formatEther, parseUnits } from 'viem';
 import { $, estado, formatarGrao, curto, t, EN, LOCALE, RPC_PUBLICA, exploradorTx } from './util.js';
 import { iniciarGraficoPool } from './grafico-pool.js';
-import { UNISWAP, cotar, minimoCom, txTroca, passosVenda, precoAtual, abiErc20 } from '../../comum/troca.js';
+import { UNISWAP, cotar, impactoDe, minimoCom, txTroca, passosVenda, precoAtual, abiErc20 } from '../../comum/troca.js';
 
 const REDES = {
   8453: { chainId: '0x2105', chainName: 'Base', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'] },
@@ -79,6 +79,7 @@ function botoes() {
   const travado = cot && cot.impacto > TRAVA_IMPACTO && !$('tr-entendi').checked;
   b.disabled = ocupado || !carteira || !cot || !!cot.erro || precisaAutorizar || travado;
   $('tr-autorizar').disabled = ocupado;
+  for (const id of ['tr-valor', 'tr-tolerancia', 'tr-comprar', 'tr-vender', 'tr-tudo']) $(id).disabled = ocupado; // o que foi confirmado é o que vai
 }
 
 async function atualizarPrecoPool() {
@@ -109,8 +110,11 @@ async function lerPassos(valor) {
 let espera = null;
 function aoDigitar() {
   clearTimeout(espera);
+  pedido++; // uma cotação que ainda não chegou é do valor antigo: não vale mais
   const valor = lerValor($('tr-valor').value);
   if (!valor) { limparCotacao(); passos = []; botoes(); return; }
+  limparCotacao(); // a cotação do valor anterior não pode ser usada enquanto a nova não chega
+  botoes();
   $('tr-saida').textContent = '…';
   espera = setTimeout(() => cotarAgora(valor), 350);
 }
@@ -125,15 +129,18 @@ async function cotarAgora(valor) {
     await lerPassos(valor);
     if (meu !== pedido || lado !== compra) return;
     const porEth = lado ? Number(formatEther(saida)) / Number(formatEther(valor)) : Number(formatEther(valor)) / Number(formatEther(saida));
-    const impacto = spot ? Math.max(0, (lado ? 1 - porEth / spot : 1 - spot / porEth) * 100) : 0;
+    const impacto = impactoDe(lado, valor, saida, spot);
     cot = { valor, saida, impacto, lado };
     $('tr-saida').textContent = fmtSai(saida);
     $('tr-preco').textContent = Number.isFinite(porEth) ? `1 ETH = ${fmtNum(porEth)} GRAO` : '—';
-    $('tr-impacto').textContent = spot ? '−' + fmtNum(impacto, 1) + '%' : '—';
+    $('tr-impacto').textContent = impacto === null ? '—' : '−' + fmtNum(impacto, 1) + '%';
     $('tr-minimo').textContent = fmtSai(minimoCom(saida, Number($('tr-tolerancia').value))) + ' ' + moedaSai();
     // avisos: saldo e preço
     const saldo = lado ? saldos.eth : saldos.grao;
-    if (carteira && saldo !== null && (lado ? valor + FOLGA_TAXA > saldo : valor > saldo)) {
+    if (impacto === null) {
+      cot.erro = true;
+      aviso(t('Não deu para ler o preço atual da pool, então não dá para saber se esta troca é justa. Tente de novo em instantes.', 'Could not read the current pool price, so there is no way to tell whether this swap is fair. Try again in a moment.'));
+    } else if (carteira && saldo !== null && (lado ? valor + FOLGA_TAXA > saldo : valor > saldo)) {
       cot.erro = true;
       aviso(lado ? t('Saldo de ETH insuficiente (deixe um pouco para a taxa da rede).', 'Not enough ETH (leave a little for the network fee).') : t('Saldo de GRAO insuficiente.', 'Not enough GRAO.'));
     } else if (impacto > AVISO_IMPACTO) {
@@ -204,15 +211,23 @@ async function autorizar() {
 
 async function trocar() {
   const valor = lerValor($('tr-valor').value);
-  if (!valor || !cot) return;
+  if (!valor || !cot || cot.erro || cot.valor !== valor || cot.lado !== compra) return;
   ocupado = true; botoes();
-  const lado = compra;
+  const lado = compra, mostrada = cot, entendi = $('tr-entendi').checked;
+  const tolerancia = Number($('tr-tolerancia').value), minimoMostrado = minimoCom(mostrada.saida, tolerancia);
+  let depois = '';
   try {
     const conta = await prontoParaEnviar();
     // cota de novo na hora de mandar: o preço pode ter mudado
     st(t('Conferindo o preço…', 'Checking the price…'));
-    const saida = await cotar(carteira.leitor, e.chainId, e.contrato, lado, valor);
-    const minimo = minimoCom(saida, Number($('tr-tolerancia').value));
+    const [saida, spot] = await Promise.all([cotar(carteira.leitor, e.chainId, e.contrato, lado, valor), atualizarPrecoPool()]);
+    const impacto = impactoDe(lado, valor, saida, spot);
+    // nada é mandado se o preço não pôde ser lido, se sairia menos que o mínimo mostrado na tela ou se
+    // a diferença passou da trava sem a pessoa ter aceitado
+    if (impacto === null) { depois = t('Não deu para ler o preço atual da pool. Nada foi enviado; tente de novo em instantes.', 'Could not read the current pool price. Nothing was sent; try again in a moment.'); return; }
+    if (saida < minimoMostrado || (impacto > TRAVA_IMPACTO && !entendi)) { depois = t('O preço mudou desde a cotação. Nada foi enviado; confira os valores novos e tente de novo.', 'The price changed since the quote. Nothing was sent; check the new amounts and try again.'); return; }
+    // o mínimo nunca fica abaixo do que a tela prometeu
+    const minimo = [minimoCom(saida, tolerancia), minimoMostrado].reduce((a, b) => (a > b ? a : b));
     const txt = lado
       ? t(`Comprar cerca de ${formatarGrao(saida, 2)} GRAO pagando ${fmtEth(valor)} ETH?\n\nMínimo garantido: ${formatarGrao(minimo, 2)} GRAO (se sair menos, a rede recusa).`,
         `Buy about ${formatarGrao(saida, 2)} GRAO paying ${fmtEth(valor)} ETH?\n\nGuaranteed minimum: ${formatarGrao(minimo, 2)} GRAO (if less, the network rejects it).`)
@@ -232,6 +247,7 @@ async function trocar() {
     st(err.semLiquidez ? t('A pool não tem liquidez para esse valor agora. Tente um valor menor.', 'The pool does not have liquidity for this amount now. Try a smaller amount.') : erroCarteira(err));
   } finally {
     ocupado = false;
+    if (depois) st(depois);
     aoDigitar();
   }
 }

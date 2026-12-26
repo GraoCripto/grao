@@ -42,7 +42,7 @@ pilula.onclick = () => { painel.hidden = !painel.hidden; pilula.setAttribute('ar
 q('.fechar').onclick = () => { painel.hidden = true; pilula.setAttribute('aria-expanded', 'false'); };
 
 function iniciar() {
-  minhaConta();
+  try { minhaConta(); } catch (e) { q('.estado').textContent = 'Não deu para criar a carteira: ' + e.message; return; }
   cliente = criarCliente({
     api: '',
     conta,

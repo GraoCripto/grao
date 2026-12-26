@@ -1,7 +1,7 @@
 // Recebe e confere as shares, e fecha cada minuto com trabalho como um bloco.
 import { sha256 } from '@noble/hashes/sha256';
 import { config } from './config.js';
-import { db, lerEstado, gravarEstado, ganhoDe, idDe } from './db.js';
+import { db, lerEstado, gravarEstado, gravarFirme, ganhoDe, idDe } from './db.js';
 import { recompensaDoBloco } from '../../comum/curva.js';
 import { hashDoBloco, HASH_ZERO } from '../../comum/hashbloco.js';
 import { tDoMinuto, pesoDaShare, compromissoDasShares, JANELA_HISTORICO } from '../../comum/trabalho.js';
@@ -78,6 +78,41 @@ export function trabalhoAberto(m) {
   return abertos.get(m);
 }
 
+// Cópia no banco das shares dos minutos ainda abertos: se o servidor reiniciar (de propósito ou por
+// queda), o trabalho do minuto volta e entra no bloco. As linhas somem quando o bloco fecha.
+db.exec(`CREATE TABLE IF NOT EXISTS shares_abertas (
+  id INTEGER PRIMARY KEY,
+  minuto INTEGER NOT NULL,
+  conta TEXT NOT NULL,
+  t INTEGER NOT NULL,
+  nonces BLOB NOT NULL
+)`);
+const guardarAbertas = db.prepare('INSERT INTO shares_abertas (minuto, conta, t, nonces) VALUES (?, ?, ?, ?)');
+const limparAbertas = db.prepare('DELETE FROM shares_abertas WHERE minuto <= ?');
+
+/** Na partida: refaz os minutos abertos a partir da cópia, conferindo cada share de novo. */
+export function recuperarAbertos() {
+  limparAbertas.run(Number(lerEstado('ultimo_minuto', '-1')));
+  const atual = minutoAtual();
+  let n = 0;
+  for (const l of db.prepare('SELECT minuto, conta, t, nonces FROM shares_abertas ORDER BY id').all()) {
+    if (l.minuto > atual) continue;
+    let doMinuto = abertos.get(l.minuto);
+    if (!doMinuto) { doMinuto = new Map(); abertos.set(l.minuto, doMinuto); }
+    const desafio = desafioDoMinuto(l.minuto), contaBytes = Buffer.from(l.conta.slice(2), 'hex');
+    for (let i = 0; i < l.nonces.length; i += 8) {
+      const nonce = l.nonces.readBigUInt64BE(i);
+      let reg = doMinuto.get(l.conta);
+      if (reg?.vistos.has(nonce) || !conferirShare(desafio, contaBytes, nonce, l.t)) continue;
+      if (!reg) { reg = { peso: 0, vistos: new Set(), t: l.t }; doMinuto.set(l.conta, reg); }
+      reg.vistos.add(nonce);
+      reg.peso += pesoDaShare(l.t, config.dificMin);
+      n++;
+    }
+  }
+  return n;
+}
+
 /**
  * Recebe um lote de shares. Devolve { aceitos, recusados, motivo? }.
  * Cada share vale 2^(t − dificMin) unidades de trabalho, com o `t` dado pelo servidor.
@@ -102,7 +137,8 @@ export function receberShares({ conta, minuto, t: tDeclarado, nonces }) {
   let reg = doMinuto.get(conta);
   const t = reg ? reg.t : tDaConta(conta, minuto);
   const peso = pesoDaShare(t, config.dificMin);
-  let aceitos = 0, recusados = 0;
+  let recusados = 0;
+  const novos = [];
   for (const s of nonces) {
     let n;
     try { n = BigInt(s); } catch { recusados++; continue; }
@@ -113,8 +149,13 @@ export function receberShares({ conta, minuto, t: tDeclarado, nonces }) {
     if (!reg) { reg = { peso: 0, vistos: new Set(), t }; doMinuto.set(conta, reg); }
     reg.vistos.add(n);
     reg.peso += peso;
-    aceitos++;
+    novos.push(n);
   }
+  if (novos.length) {
+    // sem a cópia, a share vale do mesmo jeito: só não sobrevive a um reinício
+    try { guardarAbertas.run(minuto, conta, t, noncesEmBytes(novos)); } catch (e) { console.error('não guardou a cópia das shares abertas:', e.message); }
+  }
+  const aceitos = novos.length;
   return { aceitos, recusados, pesoNoMinuto: reg ? reg.peso : 0, minuto, mineradores: doMinuto.size, tTravado: t, t };
 }
 
@@ -156,9 +197,12 @@ const fecharBloco = db.transaction((minuto, trabalho) => {
   inserirBloco.run(numero, minuto, recompensa.toString(), pesoTotal, trabalho.size, Math.floor(Date.now() / 1000), hash, desafio, compromisso);
   gravarEstado('ultimo_bloco', numero);
   gravarEstado('ultimo_minuto', minuto);
+  limparAbertas.run(minuto);
   return numero;
 });
 
+const TENTATIVAS_FECHAR = 30; // a rotina roda a cada 2 s: tenta por um minuto
+const falhas = new Map(); // minuto -> quantas vezes não fechou
 /** Fecha os minutos que já acabaram (passado o tempo de graça). Minuto vazio não vira bloco. */
 export function fecharMinutos() {
   const agora = agoraS();
@@ -167,10 +211,20 @@ export function fecharMinutos() {
     const fimComGraca = config.inicio + (m + 1) * 60 + config.graca;
     if (agora < fimComGraca) continue;
     const trabalho = abertos.get(m);
+    // vazio, ou já existe bloco deste minuto (nunca dois blocos no mesmo minuto)
+    if (trabalho.size === 0 || m <= Number(lerEstado('ultimo_minuto', '-1'))) { abertos.delete(m); continue; }
+    try {
+      fechados.push(gravarFirme(() => fecharBloco(m, trabalho)));
+    } catch (e) {
+      // o trabalho só sai da memória depois de gravado; os minutos seguintes esperam, para fechar em ordem
+      const n = (falhas.get(m) || 0) + 1;
+      falhas.set(m, n);
+      console.error(`erro ao fechar o minuto ${m} (tentativa ${n} de ${TENTATIVAS_FECHAR}):`, e.message);
+      if (n < TENTATIVAS_FECHAR) break;
+      console.error(`ATENÇÃO: o minuto ${m} não fechou e foi abandonado (${trabalho.size} mineradores)`);
+    }
     abertos.delete(m);
-    if (trabalho.size === 0) continue;
-    if (m <= Number(lerEstado('ultimo_minuto', '-1'))) continue; // nunca dois blocos no mesmo minuto
-    fechados.push(fecharBloco(m, trabalho));
+    falhas.delete(m);
   }
   return fechados;
 }

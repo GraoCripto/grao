@@ -65,7 +65,7 @@ scripts: pagina-trocar
     <li>The pool is ETH/GRAO on Uniswap v4, Base network, 0.9% fee (which goes to whoever provided liquidity), no hook.</li>
     <li>Before you confirm, the page asks Uniswap's quote contract (V4Quoter) how much you get. That is read-only and free.</li>
     <li>The swap goes through Uniswap's Universal Router, the same one the Uniswap app uses. When buying, if the pool uses less ETH than you sent, the rest comes back to your wallet in the same transaction.</li>
-    <li>On your first sale, the wallet asks for an approval so the Universal Router can use your GRAO through Permit2 (Uniswap's approval system). It lasts 30 days and only works for your wallet.</li>
+    <li>Before each sale, the wallet asks for an approval so the Universal Router can use your GRAO through Permit2 (Uniswap's approval system). It lasts 1 hour and covers only the amount of that sale.</li>
     <li>Contracts: Universal Router <a class="mono" rel="noopener" href="https://basescan.org/address/0x6ff5693b99212da76ad316178a184ab56d299b43">0x6ff5…9b43</a>, V4Quoter <a class="mono" rel="noopener" href="https://basescan.org/address/0x0d5e0f971ed27fbff6c2837bf31316121532048d">0x0d5e…048d</a>, Permit2 <a class="mono" rel="noopener" href="https://basescan.org/address/0x000000000022D473030F116dDEE9F6B43aC78BA3">0x0000…8BA3</a>, GRAO <span data-contrato></span>.</li>
     <li>You can also use the <a id="tr-uniswap" rel="noopener" href="https://app.uniswap.org/">Uniswap app</a>, but it may not show the pool while it is this small.</li>
     <li><strong>Nobody guarantees a price or a buyer.</strong> GRAO is an experiment, with no backing.</li>

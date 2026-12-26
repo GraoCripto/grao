@@ -3,7 +3,7 @@ import { createPublicClient, createWalletClient, http, parseAbi, parseAbiItem, d
 import { privateKeyToAccount } from 'viem/accounts';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
 import { config } from './config.js';
-import { db, lerEstado, gravarEstado } from './db.js';
+import { db, lerEstado, gravarEstado, gravarFirme } from './db.js';
 import { exportarRegistro, exportarUltimo, apagarRegistro } from './registros.js';
 import { pesado } from './pesado.js';
 import { anotar, fecharDiario } from './diario.js';
@@ -235,14 +235,14 @@ const agoraUnix = () => Math.floor(Date.now() / 1000);
 
 /** Grava no banco o registro que a rede confirmou (a partir da pendente) e apaga a pendente. */
 async function finalizar(p, tx, epoca, validaEm) {
-  db.transaction(() => {
+  gravarFirme(db.transaction(() => {
     inserirEpoca.run({ numero: epoca, tx, criada_em: agoraUnix(), valida_em: validaEm });
     marcarMudancas.run(epoca);
     fecharDiario(epoca);
     gravarEstado('blocos_publicados', p.blocos);
     gravarEstado('ultima_publicacao', agoraUnix());
     apagarPendente.run();
-  })();
+  }));
   try {
     await exportarRegistro(epoca);
     // a árvore completa só é necessária para as provas do registro em vigor; as antigas já estão
@@ -475,10 +475,11 @@ export async function publicarEpoca() {
     await leitor.simulateContract({ ...c, functionName: 'publicar', args, account: escritor.account });
 
     // grava a pendente ANTES de enviar: se cair daqui em diante, a próxima rodada procura na rede
-    gravarPendente.run({ blocos, distribuido: distribuido.toString(), raiz: m.raiz, hash_bloco: hashBloco,
-      arvore: m.arvore, desde_bloco: (await leitorEventos.getBlockNumber({ cacheTime: 0 })).toString(), criada_em: agoraUnix() });
+    const desdeBloco = (await leitorEventos.getBlockNumber({ cacheTime: 0 })).toString();
+    gravarFirme(() => gravarPendente.run({ blocos, distribuido: distribuido.toString(), raiz: m.raiz, hash_bloco: hashBloco,
+      arvore: m.arvore, desde_bloco: desdeBloco, criada_em: agoraUnix() }));
     const hash = await escritor.writeContract({ ...c, functionName: 'publicar', args });
-    gravarTxPendente.run(hash);
+    gravarFirme(() => gravarTxPendente.run(hash));
     console.log(`registro enviado: tx ${hash} (${blocos} blocos, ${m.folhas} endereços); esperando ${config.confirmacoes} confirmação(ões)`);
     try {
       await leitor.waitForTransactionReceipt({ hash, confirmations: config.confirmacoes, timeout: config.reciboTimeoutS * 1000 });
