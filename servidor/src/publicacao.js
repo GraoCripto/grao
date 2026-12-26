@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { db, lerEstado, gravarEstado, gravarFirme } from './db.js';
 import { exportarRegistro, exportarUltimo, apagarRegistro } from './registros.js';
 import { pesado } from './pesado.js';
+import { copiarAntesDeEnviar, limparPropostas } from './propostas.js';
 import { anotar, fecharDiario } from './diario.js';
 
 export const abi = parseAbi([
@@ -245,6 +246,7 @@ async function finalizar(p, tx, epoca, validaEm) {
   }));
   try {
     await exportarRegistro(epoca);
+    limparPropostas();
     // a árvore completa só é necessária para as provas do registro em vigor; as antigas já estão
     // nos arquivos públicos (registros/<n>.json, também no B2). Guarda só as 3 últimas no banco.
     const ev = emVigorStmt.get();
@@ -478,6 +480,19 @@ export async function publicarEpoca() {
     const desdeBloco = (await leitorEventos.getBlockNumber({ cacheTime: 0 })).toString();
     gravarFirme(() => gravarPendente.run({ blocos, distribuido: distribuido.toString(), raiz: m.raiz, hash_bloco: hashBloco,
       arvore: m.arvore, desde_bloco: desdeBloco, criada_em: agoraUnix() }));
+    // a lista e o banco vão para fora ANTES do envio. Sem a confirmação não envia: como nada saiu daqui,
+    // a pendente pode ser apagada sem risco de registro repetido
+    let copiado = false;
+    try {
+      if (await copiarAntesDeEnviar(m.raiz, ultimaNaRede + 1)) {
+        // a espera pode ter levado um tempo: a fila da rede tem que ser a mesma de quando o registro foi montado
+        const fila = await leitor.readContract({ ...c, functionName: 'fila' });
+        if (Number(fila[1]) !== ultimaNaRede) throw new Error(`a fila da rede mudou durante a cópia (era ${ultimaNaRede}, agora ${fila[1]}): o registro não foi enviado e será montado de novo`);
+        if (config.copiaAntesS) await leitor.simulateContract({ ...c, functionName: 'publicar', args, account: escritor.account });
+        copiado = true;
+      }
+    } finally { if (!copiado) apagarPendente.run(); }
+    if (!copiado) return null;
     const hash = await escritor.writeContract({ ...c, functionName: 'publicar', args });
     gravarFirme(() => gravarTxPendente.run(hash));
     console.log(`registro enviado: tx ${hash} (${blocos} blocos, ${m.folhas} endereços); esperando ${config.confirmacoes} confirmação(ões)`);

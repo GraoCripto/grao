@@ -31,6 +31,10 @@ export const config = {
   folgaEventos: Number(env.FOLGA_EVENTOS || (Number(env.CHAIN_ID || 8453) === 8453 ? 50 : 5)),
   reciboTimeoutS: Number(env.RECIBO_TIMEOUT_S || 300), // depois disso a publicação fica pendente
   esperaPendenteS: Number(env.ESPERA_PENDENTE_S || 900), // pendente sem sinal na rede por tanto tempo é descartada
+  // cópia fora do servidor ANTES do envio (propostas.js): segundos esperando a confirmação de quem copia.
+  // 0 = desligado. Se a cópia falhar por `copiaDesisteS` seguidos, o registro sai mesmo assim, com aviso.
+  copiaAntesS: Number(env.COPIA_ANTES_S || 0),
+  copiaDesisteS: Number(env.COPIA_DESISTE_S || 3600),
   desdeBloco: BigInt(env.DESDE_BLOCO || 0), // bloco da rede onde o contrato nasceu (para ler eventos)
   criador: (env.CRIADOR || '').toLowerCase(), // endereço do criador, mostrado na transparência
   siteDir: env.SITE_DIR || '', // em produção o nginx serve o site; localmente o próprio servidor serve

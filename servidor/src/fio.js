@@ -121,6 +121,23 @@ const tarefas = {
     return true;
   },
 
+  /** Grava propostas/<raiz>.json a partir da publicação pendente, antes do envio (propostas.js). É o mesmo
+   *  formato do registro público, ainda sem transação: serve na página de saque de emergência. */
+  exportarProposta({ registro }) {
+    const p = db.prepare('SELECT * FROM publicacao_pendente WHERE id = 1').get();
+    if (!p) throw new Error('não há publicação pendente para copiar');
+    const saldos = JSON.parse(p.arvore).values.map(({ value }) => [value[0].toLowerCase(), String(value[1])]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const texto = JSON.stringify({
+      formato: 'grao-registro-v2', situacao: 'copiado antes do envio à rede', chainId, contrato: contrato || null,
+      registro, blocos: p.blocos, distribuido: p.distribuido, raiz: p.raiz, hashBloco: p.hash_bloco, tx: null, criadoEm: p.criada_em, saldos,
+      diario: db.prepare('SELECT dados FROM diario WHERE epoca IS NULL ORDER BY id').all().map((r) => JSON.parse(r.dados)),
+    }, null, 1) + '\n';
+    const dir = path.join(path.dirname(pasta), 'propostas');
+    fs.mkdirSync(dir, { recursive: true });
+    gravarAtomico(path.join(dir, `${p.raiz}.json`), texto);
+    return true;
+  },
+
   /** As contas em ordem de total (até `limite`) e a soma do minerado de todas. */
   ranking({ limite }) {
     return db.transaction(() => {

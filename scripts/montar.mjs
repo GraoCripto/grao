@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const src = path.join(raiz, 'site-src');
-const saida = path.join(raiz, 'site');
+const saida = process.env.SAIDA_SITE || path.join(raiz, 'site');
 const versao = Date.now().toString(36);
 // REDE=teste põe a faixa de aviso em todas as páginas (fase na Base Sepolia)
 // AVISO="texto" põe uma faixa com esse texto (ex.: abertura adiada); tem prioridade sobre REDE=teste
@@ -111,7 +111,7 @@ await build({ ...comum, minify: false, entryPoints: [path.join(raiz, 'scripts', 
 }
 
 // minerador para computador (um arquivo só, roda com `node graominer.cjs`)
-const pasta = path.join(raiz, 'minerador', 'dist');
+const pasta = process.env.SAIDA_MINERADOR || path.join(raiz, 'minerador', 'dist');
 fs.mkdirSync(pasta, { recursive: true });
 await build({
   ...comum, minify: false, platform: 'node', target: ['node18'], format: 'cjs',

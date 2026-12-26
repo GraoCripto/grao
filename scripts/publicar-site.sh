@@ -3,7 +3,7 @@
 #   REDE=teste scripts/publicar-site.sh   → com a faixa de "fase de testes"
 set -e
 cd "$(dirname "$0")/.."
-docker run --rm --memory 700m -e REDE="${REDE:-}" -e AVISO="${AVISO:-}" -e SERVIDOR_PADRAO="${SERVIDOR_PADRAO:-https://graocripto.com.br}" -v "$PWD":/w -w /w node:20 node scripts/montar.mjs
+bash scripts/montar-isolado.sh   # sem internet, sem root e sem enxergar as chaves
 mkdir -p /var/www/graocripto.novo
 cp -a site/. /var/www/graocripto.novo/
 rm -rf /var/www/graocripto.antigo

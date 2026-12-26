@@ -44,14 +44,14 @@ if (LIGADA) assert.ok(naQueda <= 8); else assert.ok(naQueda >= 12);
 for (const [method, params] of [['evm_increaseTime', [Math.ceil(adianta / 1000)]], ['evm_mine', []]]) await fetch(process.env.RPC_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
 assert.equal(await pub.publicarEpoca(), 1);
 
-let c = await conferir({ api: API, rpc: process.env.RPC_URL, desdeBloco: 0n });
+let c = await conferir({ api: API, rpc: process.env.RPC_URL, referencia: { contrato: process.env.CONTRATO, desdeBloco: 0n } });
 console.log(`conferência: ok=${c.ok}, ${c.resumo.blocos} blocos, ${c.resumo.blocosComTrabalho} conferidos share por share`, c.problemas.slice(0, 3));
 assert.ok(c.ok && c.resumo.blocosComTrabalho === c.resumo.blocos);
 if (LIGADA) { // servidor que esconde ou troca o minuto de início é pego (quando isso muda a dificuldade de algum bloco)
   const real = globalThis.fetch;
   for (const falso of [null, config.quedaDesde + 30]) {
     globalThis.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).includes('/api/estado')) return r; return new Response(JSON.stringify({ ...(await r.json()), dificQuedaDesde: falso }), { headers: { 'content-type': 'application/json' } }); };
-    c = await conferir({ api: API, rpc: process.env.RPC_URL, desdeBloco: 0n });
+    c = await conferir({ api: API, rpc: process.env.RPC_URL, referencia: { contrato: process.env.CONTRATO, desdeBloco: 0n } });
     assert.ok(!c.ok && c.problemas.some((p) => p.includes('o histórico dá t=')), `início falso ${falso} deveria ser pego`);
   }
   globalThis.fetch = real;

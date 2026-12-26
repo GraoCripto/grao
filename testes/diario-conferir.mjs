@@ -84,7 +84,7 @@ async function valer() {
   await pub.acompanharRegistros();
 }
 const publicar = async () => { const n = await pub.publicarEpoca(); if (n) { assert.equal(await emVigor(), n - 1, 'valeu antes da espera'); await valer(); assert.equal(await emVigor(), n); } return n; };
-const conferirTudo = () => conferir({ api: API, rpc: RPC, desdeBloco: 0n });
+const conferirTudo = (mais = {}) => conferir({ api: API, rpc: RPC, porMinuto: 1000, referencia: { contrato: C, desdeBloco: 0n, registrosSemDiario: 2, ...mais } });
 
 // ---- era v1: registros 1 e 2, X ligada pelo jeito antigo depois do registro 1
 minerar({ [X]: 2, [Y]: 1, [W]: 1 });
@@ -185,8 +185,32 @@ assert.ok(!c.ok && c.problemas.some((p) => /bloco 2: o hash refeito/.test(p)), '
 db.prepare('UPDATE trab SET peso = ? WHERE bloco = ? AND cid = ?').run(t.peso, t.bloco, t.cid);
 caso('peso de um minerador num bloco antigo adulterado no banco: pego (hash do bloco)');
 
+// ---- o que antes só gerava aviso agora reprova
+const comMudanca = async (numero, mudar) => {
+  const arq = `${pastaRegistros}/${numero}.json`, original = fs.readFileSync(arq, 'utf8');
+  const j = JSON.parse(original); mudar(j); fs.writeFileSync(arq, JSON.stringify(j));
+  try { return await conferirTudo(); } finally { fs.writeFileSync(arq, original); }
+};
+const pega = (nome, r, texto) => { assert.ok(!r.ok && r.problemas.some((p) => texto.test(p)), `${nome}: deveria reprovar; ${r.problemas.slice(0, 3)}`); caso(`${nome}: pego`); };
+pega('registro 5 sem o diário', await comMudanca(5, (j) => { delete j.diario; }), /registro 5: tem o diário/);
+pega('registro 5 "no formato antigo"', await comMudanca(5, (j) => { delete j.diario; j.formato = 'grao-registro-v1'; }), /registro 5: tem o diário/);
+pega('diário vazio no primeiro registro com diário', await comMudanca(3, (j) => { j.diario = []; }), /registro 3: o diário/);
+pega('segundo começo no diário', await comMudanca(5, (j) => {
+  // um começo novo que "explica" sozinho os saldos do registro 4
+  const r4 = JSON.parse(original4);
+  j.diario.unshift({ t: 'inicio', registro: 4, blocosPublicados: r4.blocos, recicladoDistribuido: '0', contas: [], destinos: r4.saldos, mudancas: [] });
+}), /registro 5: o diário começa uma vez só/);
+pega('vínculo novo sem assinatura', await comMudanca(5, (j) => { j.diario.find((l) => l.t === 'vinculo').assinatura = null; }), /registro 5: .*assinatura da própria identidade/);
+pega('atribuição retirada do diário', await comMudanca(4, (j) => { j.diario = j.diario.filter((l) => l.t !== 'atribuicao'); }), /registro 4: a divisão vai até o último bloco/);
+pega('registro com o endereço de outro contrato', await comMudanca(4, (j) => { j.contrato = Y; }), /registro 4: contrato = o oficial/);
+pega('servidor aponta para outro contrato', await conferirTudo({ contrato: '0x' + '9'.repeat(40) }).catch((e) => ({ ok: false, problemas: ['não terminou: ' + e.message] })), /o servidor diz que o contrato|não terminou/);
+{ // sem dizer que os registros 1 e 2 são antigos (é assim no contrato oficial), eles reprovam
+  const r1 = await conferirTudo({ registrosSemDiario: 0 });
+  pega('registro sem diário quando nenhum é permitido', r1, /registro 1: tem o diário/);
+}
+
 c = await conferirTudo();
-assert.ok(c.ok);
+assert.ok(c.ok, c.problemas[0]);
 
 // ---- v3: registro 6 proposto e ainda esperando: a conferência confere antes de valer
 assert.equal(await pub.publicarEpoca(), 6);

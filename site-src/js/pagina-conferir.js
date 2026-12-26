@@ -1,11 +1,6 @@
 import { conferir } from '../../comum/conferir.js';
 import { $, el, inteiro, t } from './util.js';
 
-// na fase de testes (Base Sepolia) a RPC padrão é a da Sepolia; na rede real fica a do HTML
-fetch('/api/estado').then((r) => r.json()).then((e) => {
-  if (e.chainId === 84532 && $('k-rpc').value === 'https://base-rpc.publicnode.com') $('k-rpc').value = 'https://sepolia.base.org';
-}).catch(() => {});
-
 $('k-conferir').onclick = async () => {
   const b = $('k-conferir');
   b.disabled = true;
