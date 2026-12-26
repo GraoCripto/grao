@@ -10,8 +10,8 @@ const [A, B] = ['5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365
 const b = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
 const erros = []; let ok = 0;
 const caso = (nome, cond, extra) => { assert.ok(cond, nome + (extra !== undefined ? ' — ' + extra : '')); console.log('ok  ', nome); ok++; };
-async function navegador({ metamask, local, largura = 1280, escuro = false, movel = false } = {}) {
-  const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, colorScheme: escuro ? 'dark' : 'light', hasTouch: movel, isMobile: movel, acceptDownloads: true });
+async function navegador({ quieto, metamask, local, largura = 1280, escuro = false, movel = false } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, colorScheme: escuro ? 'dark' : 'light', hasTouch: movel, isMobile: movel, acceptDownloads: true, ...(quieto ? { reducedMotion: 'reduce' } : {}) });
   ctx.setDefaultTimeout(60_000);
   if (local) await ctx.addInitScript((k) => { if (!localStorage.getItem('grao.carteira')) localStorage.setItem('grao.identidade', k); }, '0x' + local.repeat(32));
   if (metamask) {
@@ -50,6 +50,11 @@ async function fazenda() {
   const v = await navegador();
   await v.goto(SITE + '/fazenda'); await v.waitForSelector('#fz-entrar strong'); await v.waitForTimeout(600);
   caso('visitante vê a fazenda de exemplo, a vila e o convite', (await cores(v)) > 40 && /minerar/.test(await v.textContent('#fz-entrar')) && /construir/.test(await v.textContent('#fz-vila-titulo')) && !(await v.isVisible('#fz-tudo')));
+  // o pato do lago de mostra (canto 1,8): pontos do lago em dois momentos
+  const lago = (q) => q.evaluate(() => { const c = document.getElementById('fz-cena'), [x, y] = c.naTela(2, 9), k = c.width / c.getBoundingClientRect().width; return [...c.getContext('2d').getImageData(Math.round((x - 60) * k), Math.round((y - 40) * k), Math.round(120 * k), Math.round(80 * k)).data]; });
+  const mudou = async (q, ms) => { const a = await lago(q); await q.waitForTimeout(ms); const b2 = await lago(q); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b2[i]) > 40) n++; return n; };
+  { const n = await mudou(v, 1200); caso('o pato nada no lago', n > 60, n); }
+  { const x = await navegador({ quieto: true }); await x.goto(SITE + '/fazenda'); await x.waitForSelector('#fz-entrar strong'); await x.waitForTimeout(600); const n = await mudou(x, 1200); caso('quem pede menos movimento vê o pato parado', n === 0, n); await x.context().close(); }
   await v.click('#fz-ver-vila'); await v.waitForTimeout(700);
   const tocaObra = async (q, i) => { const [a, b] = await q.evaluate((n) => document.getElementById('fz-cena').obraNaTela(n), i), c = await q.locator('#fz-cena').boundingBox(); assert.ok(a > 0 && b > 0 && a < c.width && b < c.height, 'obra fora da vista ' + i); await q.mouse.click(c.x + a, c.y + b); };
   const falas = []; for (let i = 0; i < 8; i++) { await tocaObra(v, i); falas.push(await v.textContent('#fz-recado')); }

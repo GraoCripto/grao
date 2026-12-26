@@ -12,6 +12,9 @@ const sombra = (rx, ry = rx * 0.35) => `<ellipse rx="${rx}" ry="${ry}" fill="#00
 /** Escurece (k < 1) ou clareia uma cor #rrggbb. */
 const tom = (cor, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(cor.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 
+const AGUA = '<ellipse rx="138" ry="66" fill="#6a9a45"/><ellipse cy="-3" rx="126" ry="58" fill="#3fa7d6"/><path d="M-84-14q40-22 92-19M-20 34q56 6 92-14" stroke="#bdeaf8" stroke-width="5" fill="none" stroke-linecap="round"/>';
+const PLANTAS = '<g fill="#4fa04a"><ellipse cx="72" cy="-22" rx="15" ry="6"/><ellipse cx="50" cy="-34" rx="11" ry="4.5"/></g><circle cx="72" cy="-26" r="5" fill="#ff8fb8"/>';
+const PATO = '<g transform="translate(-610 -574)"><path d="M588 556q2 16 24 16t28-20q-12 6-18 0 4-20-9-20-12 0-9 18-8 8-16 6z" fill="#fff"/><path d="M600 538l-13 4 13 3z" fill="#ff8c1a"/><circle cx="608" cy="538" r="2" fill="#222"/></g>'; // o ponto 0,0 é a linha da água
 export const TINTAS = {
   parede: ['#fff3da', '#ffffff', '#f7c9b5', '#f6d76b', '#b9dcf0', '#c4e3b4', '#e3cdf0', '#e58a6a'],
   telhado: ['#c8452e', '#7a4a2c', '#2c6e8f', '#2f7d62', '#5a5f6e', '#d98a2b', '#8a4aa0', '#d4588a'],
@@ -83,7 +86,9 @@ const COISA = {
   carroca: () => `<g transform="translate(-84 -612)"><ellipse cx="88" cy="622" rx="62" ry="10" fill="#0003"/><path d="M30 572h100l-10 32H40z" fill="#a0632f"/><path d="M34 584h92" stroke="#74431b" stroke-width="4"/><path d="M130 588l34 12" stroke="#74431b" stroke-width="6" stroke-linecap="round"/><g fill="#d9b77a"><ellipse cx="54" cy="566" rx="17" ry="14"/><ellipse cx="82" cy="562" rx="18" ry="16"/><ellipse cx="108" cy="567" rx="16" ry="13"/></g><g fill="none" stroke="#4b2a10" stroke-width="5"><circle cx="58" cy="606" r="15"/><circle cx="106" cy="606" r="15"/></g></g>`,
   fogueira: () => `${sombra(34, 9)}<path d="M-26 4L26-10M-26-10L26 4" stroke="#6b4226" stroke-width="10" stroke-linecap="round"/><path d="M0-62q26 26 16 48-6 12-18 12t-18-14q-4-18 12-26 8-6 8-20z" fill="#ff8c1a"/><path d="M0-34q12 12 6 24-10 8-14-4 0-10 8-20z" fill="#ffe27a"/>`,
   catavento: () => `${sombra(24, 8)}<path d="M-13 0L-3-84h6L13 0M-9-28L9-14M9-28L-9-14M-6-54L7-40M6-54L-7-40" stroke="#6d7684" stroke-width="3.4" fill="none"/><g transform="translate(0 -88)">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a})" d="M-4-6L-9-32H9L4-6z" fill="${a % 120 ? '#fff' : '#e23d2e'}"/>`).join('')}<circle r="6" fill="#ffc93c"/></g>`,
-  lago: () => '<ellipse rx="138" ry="66" fill="#6a9a45"/><ellipse cy="-3" rx="126" ry="58" fill="#3fa7d6"/><path d="M-84-14q40-22 92-19M-20 34q56 6 92-14" stroke="#bdeaf8" stroke-width="5" fill="none" stroke-linecap="round"/><g transform="translate(-600 -560)"><path d="M588 556q2 16 24 16t28-20q-12 6-18 0 4-20-9-20-12 0-9 18-8 8-16 6z" fill="#fff"/><path d="M600 538l-13 4 13 3z" fill="#ff8c1a"/><circle cx="608" cy="538" r="2" fill="#222"/></g><g fill="#4fa04a"><ellipse cx="72" cy="-22" rx="15" ry="6"/><ellipse cx="50" cy="-34" rx="11" ry="4.5"/></g><circle cx="72" cy="-26" r="5" fill="#ff8fb8"/>',
+  // o pato vem separado: no mapa ele nada (fazenda-mapa.js); no botão da Loja fica parado no lago
+  lago: () => AGUA + `<g transform="translate(10 14)">${PATO}</g>` + PLANTAS,
+  'lago-agua': () => AGUA + PLANTAS,
   terreiro: () => losango(2.9, '#c9835a') + losango(2.6, '#d99a70') + [-0.8, -0.1, 0.6].map((v) => face([[-0.1, v], [1.2, v], [1.2, v + 0.5], [-0.1, v + 0.5]], '#6b3a1f')).join('') + bloco([-1.35, -1.2, -0.35, 1.1], 46, 34, '#f3e3c0', '#8a4a2c') + janelaD(-0.35, -0.9, 14) + face([[-0.35, -0.1, 0], [-0.35, 0.5, 0], [-0.35, 0.5, 36], [-0.35, -0.1, 36]], '#7a4524'),
 };
 /** Árvore da mineração: cresce com os dias em que a pessoa minerou. */
@@ -141,7 +146,8 @@ export function desenho(chave) {
   if (k === 'junco') return { corpo: JUNCO, caixa: [-28, -56, 56, 64] };
   if (k === 'pedra') return { corpo: PEDRA, caixa: [-26, -20, 58, 32] };
   if (k === 'vitoria') return { corpo: VITORIA, caixa: [-28, -16, 56, 28] };
-  const t = COISAS[k].t;
+  if (k === 'pato') return { corpo: PATO, caixa: [-46, -56, 92, 66] };
+  const t = COISAS[k === 'lago-agua' ? 'lago' : k].t;
   return { corpo: COISA[k](), caixa: t === 1 ? [-60, -145, 120, 175] : t === 2 ? [-90, -90, 180, 120] : [-155, -125, 310, 215] };
 }
 // Recorte justo para as listas: no mapa a caixa tem folga, aqui o desenho ocupa o ícone.

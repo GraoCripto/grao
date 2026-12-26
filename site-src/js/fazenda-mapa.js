@@ -36,7 +36,7 @@ export function criarMapa(tela, { aoTocar, aoMirar }) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDe(chave));
     return f;
   }
-  const por = (chave, x, y) => { const f = figura(chave), [a, b, w, h] = f.caixa; if (f.pronta && visivel(x + a, y + b, w, h)) cx.drawImage(f.pronta, x + a, y + b, w, h); };
+  const por = (chave, x, y, sempre = false) => { const f = figura(chave), [a, b, w, h] = f.caixa; if (f.pronta && (sempre || visivel(x + a, y + b, w, h))) cx.drawImage(f.pronta, x + a, y + b, w, h); };
   const visivel = (x, y, w, h) => (x + w) * z + ox > 0 && x * z + ox < larg && (y + h) * z + oy > 0 && y * z + oy < alt;
   const quadra = (x0, y0, x1, y1, cor) => { cx.beginPath(); for (const [a, b] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) cx.lineTo(...ponto(a, b)); cx.closePath(); cx.fillStyle = cor; cx.fill(); };
 
@@ -118,7 +118,20 @@ export function criarMapa(tela, { aoTocar, aoMirar }) {
   }
 
   // ---- desenho
+  /** O pato dá voltas no lago, mais devagar e mais depressa, balançando. Quem pede menos movimento vê ele parado. */
+  let nadando = false;
+  function nadar(o, x, y) {
+    if (!visivel(x - 140, y - 70, 280, 140)) return;
+    nadando = !quieto;
+    const s = quieto ? 0 : performance.now() / 1000 + o.x * 7.3 + o.y * 4.1, a = 2.4 + s * 0.34 + 0.55 * Math.sin(s * 0.5);
+    const px = x - 12 + 64 * Math.cos(a), py = y + 12 + 20 * Math.sin(a);
+    const lado = Math.sin(a) * 5, vira = Math.sign(lado || 1) * Math.max(0.3, Math.min(1, Math.abs(lado))); // o desenho olha para a esquerda
+    cx.save(); cx.translate(px, py); cx.strokeStyle = '#d9f3fb'; cx.lineWidth = 2.5;
+    for (const i of [0, 0.5]) { const k = (s * 0.45 + i) % 1; cx.globalAlpha = 0.7 * (1 - k); cx.beginPath(); cx.ellipse(vira * 10 * k, -4, 24 + 20 * k, 7 + 7 * k, 0, 0, 7); cx.stroke(); }
+    cx.globalAlpha = 1; cx.scale(vira, 1); cx.rotate(quieto ? 0 : 0.05 * Math.sin(s * 2.6)); por('pato', 0, 3 + (quieto ? 0 : 1.5 * Math.sin(s * 2.1)), true); cx.restore();
+  }
   function desenhar() {
+    nadando = false;
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cor = CHAO[estacao] || CHAO.florada;
     cx.fillStyle = cor.fora; cx.fillRect(0, 0, larg, alt);
@@ -136,7 +149,7 @@ export function criarMapa(tela, { aoTocar, aoMirar }) {
     rio(T);
     if (vila) for (const o of [...LUGAR.map((p, i) => ({ k: p[0] + p[1], f: () => obra(i) })), ...JARDIM.map((p) => ({ k: p[0] + p[1], f: () => por('arvore', ...ponto(...p)) }))].sort((a, b) => a.k - b.k)) o.f();
     const objs = ordem();
-    for (const b of objs) if (plano(b)) { const [x, y] = ponto(b.x + b.t / 2, b.y + b.t / 2); por(b.tipo === 'lote' ? 'terra:' + (lote(b.o).molhada ? 1 : 0) : b.o.id, x, y); }
+    for (const b of objs) if (plano(b)) { const [x, y] = ponto(b.x + b.t / 2, b.y + b.t / 2); por(b.tipo === 'lote' ? 'terra:' + (lote(b.o).molhada ? 1 : 0) : b.o.id === 'lago' ? 'lago-agua' : b.o.id, x, y); if (b.o.id === 'lago') nadar(b.o, x, y); }
     if (fantasma) for (let i = 0; i < fantasma.t; i++) for (let j = 0; j < fantasma.t; j++) quadra(fantasma.x + i, fantasma.y + j, fantasma.x + i + 1, fantasma.y + j + 1, fantasma.ok ? '#ffffff99' : '#e0301e99');
     // em pé: objetos e mato das áreas fechadas, de trás para a frente
     const pe = objs.filter((b) => b.tipo !== 'lote' && !plano(b)).map((b) => ({ k: b.x + b.y + b.t, p: ponto(b.x + b.t / 2, b.y + b.t / 2), c: b.tipo === 'casa' ? `casa:${b.o.nivel}:${b.o.parede}:${b.o.telhado}:${b.o.porta}` : b.o.id === 'arvoremina' ? 'mina:' + dias : b.o.id, o: b.o }));
@@ -176,7 +189,15 @@ export function criarMapa(tela, { aoTocar, aoMirar }) {
     for (const v of voos) { const k = (agora - v.t0) / 1300, [x, y] = ponto(v.x + 0.5, v.y + 0.5), px = x * z + ox, py = y * z + oy - 30 * z - (quieto ? 20 : 46 * k); cx.globalAlpha = 1 - k * k; cx.strokeText(v.txt, px, py); cx.fillText(v.txt, px, py); }
     cx.globalAlpha = 1;
   }
-  (function volta() { if (sujo || voos.length) { sujo = false; desenhar(); } requestAnimationFrame(volta); })();
+  // O pato pede uns 20 quadros por segundo, e só com o mapa à vista. Em fazenda grande ou aparelho lento, menos:
+  // desenhar ocupa no máximo um décimo do tempo.
+  let aVista = true, ultimo = 0, custo = 0;
+  new IntersectionObserver((l) => { aVista = l.at(-1).isIntersecting; }).observe(tela);
+  (function volta() {
+    const t0 = performance.now();
+    if (sujo || voos.length || (nadando && aVista && t0 - ultimo >= Math.max(48, custo * 10))) { sujo = false; desenhar(); ultimo = t0; custo = performance.now() - t0; }
+    requestAnimationFrame(volta);
+  })();
   setInterval(() => { sujo = true; }, 2000);
 
   // ---- andar pelo mapa
