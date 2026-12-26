@@ -204,7 +204,7 @@ async function sacar(quem, ip, tipo, minimo = 0n) {
   if (!isAddress(quem || '', { strict: false })) throw new Recusa('endereço inválido');
   const q = quem.toLowerCase();
   return naFila(async () => {
-    const p = prova(q);
+    const p = await prova(q);
     if (!p || !p.prova) throw new Recusa('ainda não há GRAO confirmado no contrato para essa conta');
     const [ja, vigor] = await Promise.all([
       leitor.readContract({ ...c, functionName: 'sacado', args: [q] }),

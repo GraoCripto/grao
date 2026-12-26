@@ -69,7 +69,7 @@ await v.reload(); await v.waitForSelector('.co-abertura');
 caso('depois de aprovada, todos veem (o link fica como texto)', (await v.$$('.co-post')).length === 3 && (await v.$$('.co-corpo a')).length === 0);
 await c.goto(SITE + '/comunidade'); await c.waitForSelector('.co-linha'); await c.click('#co-novo'); await c.selectOption('#co-secao', 'avisos');
 await c.fill('#co-titulo', 'Bem-vindos à Comunidade do Grão'); await c.fill('#co-texto', 'Este é o lugar para dúvidas, dicas e ideias. Veja https://graocripto.com.br/como-funciona.');
-await c.click('#co-form-assunto [type=submit]'); await c.waitForSelector('.co-criador');
+await c.click('#co-form-assunto [type=submit]'); await c.waitForSelector('#co-assunto .co-criador');
 caso('criador aparece marcado e o link dele funciona', (await c.getAttribute('.co-corpo a', 'href')) === 'https://graocripto.com.br/como-funciona');
 await c.click('.co-acao:has-text("Fixar")'); await c.waitForSelector('.co-acao:has-text("Desafixar")');
 

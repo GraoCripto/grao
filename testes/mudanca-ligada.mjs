@@ -77,7 +77,7 @@ function minerar(pesos) {
 }
 const ligar = (conta, destino) => db.prepare('UPDATE contas SET destino = ? WHERE conta = ?').run(destino, conta);
 async function sacar(conta) {
-  const p = prova(conta.toLowerCase());
+  const p = (await prova(conta.toLowerCase()));
   if (!p?.prova) return 0n;
   const ja = await ler('sacado', conta);
   if (BigInt(p.total) <= ja) return 0n;
@@ -111,7 +111,7 @@ assert.equal(zSacou, zAntes, 'Z deveria conseguir sacar com a prova antiga');
 console.log(`Z sacou ${g(zSacou)} com a prova antiga, no meio da mudança`);
 assert.ok(await publicacao.publicarEpoca(), 'registro 2 não publicou');
 assert.equal(folha(X), '0'); assert.equal(folha(Z), '0');
-assert.equal(prova(X.toLowerCase()).prova, null, 'X ainda tem folha no registro 2');
+assert.equal((await prova(X.toLowerCase())).prova, null, 'X ainda tem folha no registro 2');
 assert.equal(await sacar(Z), 0n, 'Z sacou de novo depois da etapa 1');
 console.log('registro 2 (etapa 1): X e Z sem saldo no registro; Z não consegue sacar de novo');
 

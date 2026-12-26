@@ -93,10 +93,10 @@ const A = '0x1000000000000000000000000000000000000001', B = '0x20000000000000000
 minerar({ [A]: 1, [B]: 1 });
 assert.equal(await pub.publicarEpoca(), 1);
 assert.equal(await emVigor(), 0, 'proposto, ainda não vale');
-assert.equal(pub.prova(A.toLowerCase()), null, 'sem registro em vigor, sem prova');
+assert.equal((await pub.prova(A.toLowerCase())), null, 'sem registro em vigor, sem prova');
 assert.equal(await pub.publicarEpoca(), null, 'sem nada novo, não propõe outro (mesmo com a fila livre)');
 await valer(1); assert.equal(pendente(), undefined);
-assert.equal(pub.prova(A.toLowerCase()).epoca, 1);
+assert.equal((await pub.prova(A.toLowerCase())).epoca, 1);
 caso('registro normal: proposto, confirmado, só vale depois da espera e só então dá prova de saque');
 
 // 2) recibo atrasado: a rede parou; o servidor desiste de esperar, a pendente fica e NADA é reenviado
@@ -184,14 +184,14 @@ db.prepare('UPDATE contas SET atribuido = ? WHERE conta = ?').run(atribA, A.toLo
 caso('folha que diminuiria: publicação cancelada, nada enviado');
 
 // 9) saque durante a troca de raiz: a prova velha deixa de valer, a nova paga só o que falta
-const provaVelha = pub.prova(B.toLowerCase());
+const provaVelha = (await pub.prova(B.toLowerCase()));
 assert.equal(await pub.publicarEpoca(), 6);
 // durante a espera a prova velha continua valendo (o registro 5 está em vigor)
 await leitor.simulateContract({ address: C, abi, functionName: 'sacar', args: [B, BigInt(provaVelha.total), provaVelha.prova], account: pagador.account });
-assert.equal(pub.prova(B.toLowerCase()).epoca, 5, 'durante a espera a prova servida é a do registro em vigor');
+assert.equal((await pub.prova(B.toLowerCase())).epoca, 5, 'durante a espera a prova servida é a do registro em vigor');
 await valer(6);
 await assert.rejects(leitor.simulateContract({ address: C, abi, functionName: 'sacar', args: [B, BigInt(provaVelha.total), provaVelha.prova], account: pagador.account }), /ProvaInvalida/);
-const provaNova = pub.prova(B.toLowerCase());
+const provaNova = (await pub.prova(B.toLowerCase()));
 let h = await pagador.writeContract({ address: C, abi, functionName: 'sacar', args: [B, BigInt(provaNova.total), provaNova.prova] });
 assert.equal((await leitor.waitForTransactionReceipt({ hash: h })).status, 'success');
 assert.equal(await ler('balanceOf', B), BigInt(provaNova.total));
@@ -201,7 +201,7 @@ caso('durante a espera a prova velha vale; depois que o registro novo vale ela �
 minerar({ [A]: 1, [B]: 1 });
 assert.equal(await pub.publicarEpoca(), 7);
 await valer(7);
-const pA = pub.prova(A.toLowerCase());
+const pA = (await pub.prova(A.toLowerCase()));
 await pararMineracao();
 const h1 = await pagador.writeContract({ address: C, abi, functionName: 'sacar', args: [A, BigInt(pA.total), pA.prova], gas: 300_000n });
 const h2 = await pagador.writeContract({ address: C, abi, functionName: 'sacar', args: [A, BigInt(pA.total), pA.prova], gas: 300_000n });
@@ -253,15 +253,15 @@ assert.equal(await pub.publicarEpoca(), 11, 'com o 10 esperando, o 11 entra na f
 let [fEv, fUlt] = await ler('fila');
 assert.equal(Number(fUlt), 11);
 assert.ok(Number(fEv) < 11, 'o 11 ainda não vale');
-const lib = pub.liberacoes(A.toLowerCase());
+const lib = (await pub.liberacoes(A.toLowerCase()));
 assert.deepEqual(lib.map((x) => x.registro), [10, 11], 'a carteira vê os dois registros esperando');
 assert.ok(BigInt(lib[1].total) > BigInt(lib[0].total) && lib[0].validaEm <= lib[1].validaEm, 'o 11 libera mais, e depois do 10');
-assert.equal(pub.prova(A.toLowerCase()).epoca, 9, 'enquanto esperam, a prova é a do registro em vigor');
+assert.equal((await pub.prova(A.toLowerCase())).epoca, 9, 'enquanto esperam, a prova é a do registro em vigor');
 await valer(10);
-assert.equal(pub.prova(A.toLowerCase()).epoca, 10);
+assert.equal((await pub.prova(A.toLowerCase())).epoca, 10);
 assert.equal(db.prepare('SELECT valeu FROM epocas WHERE numero = 11').get().valeu, 0, 'o 11 continua esperando');
 await valer(11);
-assert.equal(pub.liberacoes(A.toLowerCase()).length, 0);
+assert.equal((await pub.liberacoes(A.toLowerCase())).length, 0);
 caso('fila: o 11 é proposto com o 10 esperando; o 10 vale na hora dele, depois o 11; a carteira mostra quando cada um libera');
 
 // 14) ladrão no MEIO da fila: o nosso 12 espera, ele propõe o 13; o guardião cancela só do 13 em diante

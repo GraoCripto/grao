@@ -25,6 +25,7 @@ import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
 import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, prepararQueima, mandarQueima, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
 import { exportarFaltantes, lerRegistro } from './registros.js';
+import { pesado } from './pesado.js';
 import { recompensaDoBloco, emissaoAte } from '../../comum/curva.js';
 
 // ------------------------------------------------------------------ consultas
@@ -55,46 +56,45 @@ function blocoCompleto(b) {
 const qConta = db.prepare('SELECT * FROM contas WHERE conta = ?');
 const qUltimosDaConta = db.prepare('SELECT t.bloco, t.peso, b.peso_total, b.mineradores, b.minuto, b.recompensa FROM trabalho t JOIN blocos b ON b.numero = t.bloco WHERE t.conta = ? ORDER BY t.bloco DESC LIMIT ?');
 const qGanhosDesde = db.prepare('SELECT t.peso, b.minuto, b.recompensa, b.peso_total FROM trabalho t JOIN blocos b ON b.numero = t.bloco WHERE t.conta = ? AND b.minuto >= ?');
-const qRanking = db.prepare('SELECT conta, total, reciclado, blocos, primeiro_bloco, ultimo_bloco FROM contas');
 const qDestino = db.prepare('SELECT total FROM destinos WHERE destino = ?');
-const qMineradores24h = db.prepare('SELECT COUNT(DISTINCT cid) AS n FROM trab WHERE bloco > ?');
 
-// "quantos mineraram nas últimas 24 h" percorre o trabalho do dia inteiro (centenas de milhares
-// de linhas com muita gente): calcula no máximo a cada 30 s, não a cada pedido (teste de carga 03/12)
+// O que percorre todas as contas ou o trabalho inteiro é calculado no fio separado (fio.js) e guardado
+// aqui: cada pedido usa o resultado pronto, e muita conta pequena não para a mineração.
+
 // histórico por dia (gráfico e marcos da Transparência) e dias diferentes em que cada conta minerou
-// (medalhas do ranking). Percorre o trabalho inteiro: calcula no máximo a cada 10 min.
-const qPorDia = db.prepare('SELECT minuto / 1440 AS dia, COUNT(*) AS blocos, SUM(peso_total) AS peso FROM blocos GROUP BY dia ORDER BY dia');
-const qMineradoresPorDia = db.prepare('SELECT b.minuto / 1440 AS dia, COUNT(DISTINCT t.cid) AS n FROM trab t JOIN blocos b ON b.numero = t.bloco GROUP BY dia');
-const qDiasPorConta = db.prepare('SELECT i.conta, COUNT(DISTINCT b.minuto / 1440) AS dias FROM trab t JOIN blocos b ON b.numero = t.bloco JOIN ids i ON i.id = t.cid GROUP BY t.cid');
+// (medalhas do ranking): no máximo a cada 10 min; enquanto recalcula, vale o anterior
 const MARCOS = [1, 1440, 10_080, 100_000, 525_600, 1_051_200];
-let cacheHist = { em: 0, valor: null, dias: new Map() };
+let cacheHist = { em: 0, valor: null, dias: null }, histIndo = null;
 function historico() {
-  if (Date.now() - cacheHist.em < 600_000 && cacheHist.valor) return cacheHist;
-  const mineradores = new Map(qMineradoresPorDia.all().map((r) => [r.dia, r.n]));
-  const dias = qPorDia.all().map((r) => ({
-    dia: r.dia,
-    inicio: config.inicio + r.dia * 86400,
-    blocos: r.blocos,
-    mineradores: mineradores.get(r.dia) || 0,
-    // força média nos minutos com bloco (hashes por segundo)
-    hashrate: r.blocos ? Math.round((r.peso * 2 ** config.dificMin) / (r.blocos * 60)) : 0,
-  }));
-  const ultimo = Number(lerEstado('ultimo_bloco', '0'));
-  const marcos = MARCOS.map((n) => {
-    const b = n <= ultimo ? qBloco.get(n) : null;
-    return { bloco: n, atingido: !!b, em: b ? b.fechado_em : null };
-  });
-  cacheHist = { em: Date.now(), valor: { dias, marcos, blocos: ultimo, calculadoEm: Math.floor(Date.now() / 1000) }, dias: new Map(qDiasPorConta.all().map((r) => [r.conta, r.dias])) };
-  return cacheHist;
+  if (Date.now() - cacheHist.em >= 600_000 && !histIndo) {
+    histIndo = pesado('leitura', 'historico', { dificMin: config.dificMin }).then((h) => {
+      const ultimo = Number(lerEstado('ultimo_bloco', '0'));
+      const marcos = MARCOS.map((n) => {
+        const b = n <= ultimo ? qBloco.get(n) : null;
+        return { bloco: n, atingido: !!b, em: b ? b.fechado_em : null };
+      });
+      cacheHist = { em: Date.now(), valor: { dias: h.dias, marcos, blocos: ultimo, calculadoEm: Math.floor(Date.now() / 1000) }, dias: new Map(h.porConta) };
+      return cacheHist;
+    }).finally(() => { histIndo = null; });
+    histIndo.catch((e) => console.error('erro ao calcular o histórico:', e.message));
+  }
+  return cacheHist.valor ? cacheHist : histIndo;
 }
+// logo depois da partida, sem o histórico pronto: conta só os dias desta conta
+const qDiasDaConta = db.prepare('SELECT COUNT(DISTINCT b.minuto / 1440) AS dias FROM trab t JOIN blocos b ON b.numero = t.bloco WHERE t.cid = (SELECT id FROM ids WHERE conta = ?)');
+comunidade.ligarComunidade({ dias: (conta) => { historico(); return cacheHist.dias ? cacheHist.dias.get(conta) || 0 : qDiasDaConta.get(conta).dias; } });
 
-comunidade.ligarComunidade({ dias: (conta) => historico().dias.get(conta) || 0 });
-
-let cache24h = { em: 0, blocos: -1, n: 0 };
+// "quantos mineraram nas últimas 24 h": recalcula no máximo a cada 30 s
+// (o primeiro, na partida, é calculado na hora)
+const qMineradores24h = db.prepare('SELECT COUNT(DISTINCT cid) AS n FROM trab WHERE bloco > ?');
+let cache24h = null, indo24h = null;
 function mineradores24h(blocos) {
-  const agora = Date.now();
-  if (agora - cache24h.em > 30_000 || cache24h.blocos < 0) {
-    cache24h = { em: agora, blocos, n: qMineradores24h.get(Math.max(0, blocos - 1440)).n };
+  cache24h ||= { em: Date.now(), n: qMineradores24h.get(Math.max(0, blocos - 1440)).n };
+  if (Date.now() - cache24h.em > 30_000 && !indo24h) {
+    indo24h = pesado('leitura', 'mineradores24h', { desde: Math.max(0, blocos - 1440) })
+      .then((n) => { cache24h = { em: Date.now(), n }; })
+      .catch((e) => console.error('erro ao contar os mineradores do dia:', e.message))
+      .finally(() => { indo24h = null; });
   }
   return cache24h.n;
 }
@@ -188,7 +188,17 @@ async function mandarBlocos(res, de, ate) {
 }
 
 // Números do explorador (fase 3, item 7). O que vem da rede é lido no máximo a cada 60 s.
-const qSomaMinerado = db.prepare('SELECT total, reciclado FROM contas');
+const qSomaMinerado = db.prepare('SELECT total FROM contas');
+let cacheSoma = { bloco: -1, soma: 0n };
+/** Soma do que os blocos deram: só muda quando fecha um bloco. */
+function somaMinerado(bloco) {
+  if (cacheSoma.bloco !== bloco) {
+    let soma = 0n;
+    for (const c of qSomaMinerado.iterate()) soma += BigInt(c.total);
+    cacheSoma = { bloco, soma };
+  }
+  return cacheSoma.soma;
+}
 const qQueimado = db.prepare('SELECT queimado, para_mineradores FROM pagamentos');
 const qPesoDesde = db.prepare('SELECT COALESCE(SUM(peso_total), 0) p, COUNT(*) n FROM blocos WHERE minuto >= ?');
 let cacheRede = { em: 0, valor: null };
@@ -204,8 +214,7 @@ async function lerRede() {
 }
 async function numeros() {
   const blocos = Number(lerEstado('ultimo_bloco', '0'));
-  let minerado = 0n;
-  for (const c of qSomaMinerado.all()) minerado += BigInt(c.total);
+  const minerado = somaMinerado(blocos);
   let queimado = 0n, pagoAosMineradores = 0n;
   for (const p of qQueimado.all()) { queimado += BigInt(p.queimado); pagoAosMineradores += BigInt(p.para_mineradores); }
   const m = minutoAtual();
@@ -250,16 +259,17 @@ async function numeros() {
   return r;
 }
 
-function ranking(limite = 50) {
-  const ultimoDaRede = Number(lerEstado('ultimo_bloco', '0'));
-  return qRanking
-    .all()
-    .map((r) => ({ conta: r.conta, total: (BigInt(r.total) + BigInt(r.reciclado)).toString(), blocos: r.blocos,
-      primeiroBloco: r.primeiro_bloco, ultimoBloco: r.ultimo_bloco, dias: historico().dias.get(r.conta) || 0,
-      // online: entrou em algum dos 3 últimos blocos; ultimaVez: quando fechou o último bloco em que ele entrou
-      online: r.ultimo_bloco >= ultimoDaRede - 2, ultimaVez: qBloco.get(r.ultimo_bloco)?.fechado_em ?? null }))
-    .sort((a, b) => (BigInt(b.total) > BigInt(a.total) ? 1 : BigInt(b.total) < BigInt(a.total) ? -1 : 0))
-    .slice(0, limite);
+// o ranking só muda quando fecha um bloco ou sai um registro: calcula uma vez e serve a todos
+let cacheRanking = { chave: '', promessa: null };
+async function ranking(limite = 50) {
+  const chave = `${lerEstado('ultimo_bloco', '0')}|${lerEstado('reciclado_distribuido', '0')}`;
+  if (cacheRanking.chave !== chave) {
+    const novo = { chave, promessa: pesado('leitura', 'ranking', { limite: 5000 }) };
+    cacheRanking = novo;
+    novo.promessa.catch(() => { if (cacheRanking === novo) cacheRanking = { chave: '', promessa: null }; });
+  }
+  const [lista, hist] = await Promise.all([cacheRanking.promessa, historico()]);
+  return lista.slice(0, limite).map((r) => ({ ...r, dias: hist.dias.get(r.conta) || 0 }));
 }
 
 /** Ganhos da conta na última hora e nas últimas 24 horas (pelo minuto de cada bloco). */
@@ -280,10 +290,10 @@ function resumo(c) {
   return r;
 }
 
-function conta(c, limite = 30) {
+async function conta(c, limite = 30) {
   const r = qConta.get(c);
   const destino = r?.destino || c;
-  const p = prova(destino);
+  const [p, libera] = await Promise.all([prova(destino), liberacoes(destino)]);
   const ep = ultimaEpoca();
   return {
     conta: c,
@@ -293,7 +303,7 @@ function conta(c, limite = 30) {
     noDestinoPublicado: p?.total || '0', // no registro em vigor: o que já pode ser sacado (menos o já sacado)
     noDestinoAcumulado: qDestino.get(destino)?.total || '0', // tudo, inclusive o que ainda não foi registrado
     // em cada registro que ainda espera valer: o total deste endereço e quando passa a valer
-    liberacoes: liberacoes(destino),
+    liberacoes: libera,
     sacavelAteBloco: ep ? ep.blocos : 0, // blocos até aqui já estão registrados no contrato
     dificMin: config.dificMin,
     resumo: resumo(c),
@@ -461,11 +471,11 @@ const servidor = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/conta\/(0x[0-9a-fA-F]{40})$/))) {
       const limite = Math.min(200, Math.max(1, Number(url.searchParams.get('limite')) || 30));
-      return responder(res, 200, conta(m[1].toLowerCase(), limite));
+      return responder(res, 200, await conta(m[1].toLowerCase(), limite));
     }
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/prova\/(0x[0-9a-fA-F]{40})$/))) {
-      const r = prova(m[1].toLowerCase());
+      const r = await prova(m[1].toLowerCase());
       return responder(res, r ? 200 : 404, r || { erro: 'nenhuma época publicada ainda' });
     }
 
@@ -500,7 +510,7 @@ const servidor = http.createServer(async (req, res) => {
       return res.end(texto);
     }
 
-    if (req.method === 'GET' && p === '/api/ranking') return responder(res, 200, ranking(Math.min(5000, Math.max(1, Number(url.searchParams.get('limite')) || 50))));
+    if (req.method === 'GET' && p === '/api/ranking') return responder(res, 200, await ranking(Math.min(5000, Math.max(1, Number(url.searchParams.get('limite')) || 50))));
     if (req.method === 'GET' && p === '/api/mensagens') {
       const pag = url.searchParams.get('pagador');
       return responder(res, 200, resumoMensagens(Number(url.searchParams.get('limite')) || 50, pag && isAddress(pag) ? pag.toLowerCase() : null));
@@ -588,7 +598,7 @@ const servidor = http.createServer(async (req, res) => {
       const n = url.searchParams.get('nome');
       return responder(res, 200, resumoApelidos({ nome: n != null ? n.slice(0, 200) : null, conta: c && isAddress(c) ? c.toLowerCase() : null }));
     }
-    if (req.method === 'GET' && p === '/api/historico') return responder(res, 200, historico().valor, { 'cache-control': 'public, max-age=300' });
+    if (req.method === 'GET' && p === '/api/historico') return responder(res, 200, (await historico()).valor, { 'cache-control': 'public, max-age=300' });
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/pagamento\/(0x[0-9a-fA-F]{64})$/))) {
       return responder(res, 200, pagamentosDoPedido(m[1]), { 'x-grao-lido-ate-bloco': String(lidosAte()) });
@@ -648,8 +658,9 @@ reverRecusadas()
   .then((lista) => { for (const m of lista) console.log(`recusada antes, agora aceita: mensagem no bloco ${m.bloco}: ${JSON.stringify(m.texto)} (tx ${m.tx})`); })
   .catch((e) => console.error('erro ao rever mensagens recusadas:', e.shortMessage || e.message));
 
-const exportados = exportarFaltantes();
-if (exportados) console.log(`lista pública gravada para ${exportados} registro(s)`);
+exportarFaltantes()
+  .then((n) => { if (n) console.log(`lista pública gravada para ${n} registro(s)`); })
+  .catch((e) => console.error('erro ao gravar a lista pública dos registros:', e.message));
 
 const preenchidos = preencherHashes();
 if (preenchidos) console.log(`hash encadeado calculado para ${preenchidos} bloco(s) antigo(s)`);

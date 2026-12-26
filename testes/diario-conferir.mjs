@@ -72,7 +72,7 @@ function minerar(pesos) {
   preencherHashes();
 }
 async function sacarY() {
-  const p = pub.prova(Y);
+  const p = (await pub.prova(Y));
   const h = await carteiraY.writeContract({ address: C, abi, functionName: 'sacar', args: [Y, BigInt(p.total), p.prova] });
   assert.equal((await leitor.waitForTransactionReceipt({ hash: h })).status, 'success');
 }
@@ -97,7 +97,7 @@ assert.equal(await publicar(), 2); // etapa 1 de X
 db.exec("DELETE FROM diario; DELETE FROM vinculos; DELETE FROM estado WHERE chave = 'diario_desde_registro'");
 diario.iniciarDiario();
 assert.equal(diario.primeiroComDiario(), 3);
-for (const n of [1, 2]) exportarRegistro(db.prepare('SELECT * FROM epocas WHERE numero = ?').get(n));
+for (const n of [1, 2]) await exportarRegistro(n);
 assert.equal(JSON.parse(fs.readFileSync(`${pastaRegistros}/2.json`)).formato, 'grao-registro-v1');
 caso('registros 1 e 2 no formato antigo; diário começa no 3 com a mudança de X no meio');
 

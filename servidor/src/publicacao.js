@@ -4,7 +4,8 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
 import { config } from './config.js';
 import { db, lerEstado, gravarEstado } from './db.js';
-import { exportarRegistro, exportarUltimo, apagarRegistro, lerRegistro } from './registros.js';
+import { exportarRegistro, exportarUltimo, apagarRegistro } from './registros.js';
+import { pesado } from './pesado.js';
 import { anotar, fecharDiario } from './diario.js';
 
 export const abi = parseAbi([
@@ -65,7 +66,6 @@ const marcarAtribuido = db.prepare('UPDATE contas SET atribuido = ? WHERE conta 
 const pesoDesde = db.prepare('SELECT conta, SUM(peso) AS peso FROM trabalho WHERE bloco > ? GROUP BY conta');
 const somarReciclado = db.prepare('UPDATE contas SET reciclado = ? WHERE conta = ?');
 const lerReciclado = db.prepare('SELECT reciclado FROM contas WHERE conta = ?');
-const todosDestinos = db.prepare("SELECT destino, total FROM destinos WHERE total != '0'");
 // versão 3: cada linha de `epocas` é um registro PROPOSTO e confirmado na rede; `valida_em` é quando ele
 // passa a valer e `valeu` vira 1 quando a rede confirma que ele está em vigor (as provas de saque saem só
 // dos que valeram). Um registro cancelado pelo guardião é desfeito no banco (desfazerCancelado).
@@ -73,14 +73,29 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('epocas') WHERE name = 'valida_
   db.exec('ALTER TABLE epocas ADD COLUMN valida_em INTEGER');
   db.exec('ALTER TABLE epocas ADD COLUMN valeu INTEGER NOT NULL DEFAULT 1'); // registros de antes valiam na hora
 }
-const inserirEpoca = db.prepare('INSERT INTO epocas (numero, blocos, distribuido, raiz, arvore, tx, criada_em, hash_bloco, valida_em, valeu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)');
+db.exec(`CREATE TABLE IF NOT EXISTS publicacao_pendente (
+  id INTEGER PRIMARY KEY CHECK (id = 1),  -- no máximo uma de cada vez
+  blocos INTEGER NOT NULL,
+  distribuido TEXT NOT NULL,
+  raiz TEXT NOT NULL,
+  hash_bloco TEXT NOT NULL,
+  arvore TEXT NOT NULL,                   -- a árvore exata que foi enviada
+  tx TEXT,                                -- NULL se caiu antes de a rede devolver o hash
+  desde_bloco TEXT NOT NULL,              -- bloco da rede antes do envio (para procurar o evento)
+  criada_em INTEGER NOT NULL
+)`);
+// a árvore de um registro com muitas contas tem vários MB: nenhuma consulta deste fio lê a coluna
+// `arvore` (quem lê é o fio separado, fio.js), e a cópia da pendente é feita dentro do banco
+const EPOCA = 'numero, blocos, distribuido, raiz, tx, criada_em, hash_bloco, valida_em, valeu';
+const inserirEpoca = db.prepare(`INSERT INTO epocas (numero, blocos, distribuido, raiz, arvore, tx, criada_em, hash_bloco, valida_em, valeu)
+  SELECT @numero, blocos, distribuido, raiz, arvore, @tx, @criada_em, hash_bloco, @valida_em, 0 FROM publicacao_pendente WHERE id = 1`);
 const hashDoBlocoN = db.prepare('SELECT hash FROM blocos WHERE numero = ?');
-const ultimaEpocaStmt = db.prepare('SELECT * FROM epocas ORDER BY numero DESC LIMIT 1');
-const emVigorStmt = db.prepare('SELECT * FROM epocas WHERE valeu = 1 ORDER BY numero DESC LIMIT 1');
+const ultimaEpocaStmt = db.prepare(`SELECT ${EPOCA} FROM epocas ORDER BY numero DESC LIMIT 1`);
+const emVigorStmt = db.prepare(`SELECT ${EPOCA} FROM epocas WHERE valeu = 1 ORDER BY numero DESC LIMIT 1`);
 const marcarValeu = db.prepare('UPDATE epocas SET valeu = 1 WHERE numero <= ? AND valeu = 0');
 // só registros que já valeram perdem a árvore (os que esperam precisam dela para mostrar o "pendente")
 const limparArvores = db.prepare("UPDATE epocas SET arvore = '' WHERE numero < ? AND valeu = 1 AND arvore != ''");
-const pendentesStmt = db.prepare('SELECT * FROM epocas WHERE valeu = 0 ORDER BY numero');
+const pendentesStmt = db.prepare(`SELECT ${EPOCA} FROM epocas WHERE valeu = 0 ORDER BY numero`);
 
 /** O GRAO que entrou no caixa dos mineradores (pelos pagamentos) é dividido entre quem minerou desde a última publicação. */
 const distribuirReciclado = db.transaction((recicladoNaRede) => {
@@ -150,13 +165,20 @@ const apagarMudanca = db.prepare('DELETE FROM mudancas WHERE conta = ?');
 const marcarMudancas = db.prepare('UPDATE mudancas SET epoca = ? WHERE epoca IS NULL');
 const sacadoNaRede = (conta) => leitor.readContract({ ...c, functionName: 'sacado', args: [conta] });
 
+/** Lê o "sacado" de várias contas, 50 de cada vez (muitas identidades ligadas não podem estourar a RPC). */
+async function lerSacados(contas) {
+  const r = [];
+  for (let i = 0; i < contas.length; i += 50) r.push(...await Promise.all(contas.slice(i, i + 50).map(sacadoNaRede)));
+  return r;
+}
+
 /** Etapa 2 das mudanças já publicadas e etapa 1 das novas. Lê o contrato antes de mexer no banco. */
 async function moverSaldosDeLigadas() {
   const prontas = mudancasProntas.all();
   const novas = ligadasComSaldo.all();
   if (!prontas.length && !novas.length) return;
-  const sacProntas = await Promise.all(prontas.map((m) => sacadoNaRede(m.conta)));
-  const sacNovas = await Promise.all(novas.map((l) => sacadoNaRede(l.conta)));
+  const sacProntas = await lerSacados(prontas.map((m) => m.conta));
+  const sacNovas = await lerSacados(novas.map((l) => l.conta));
   db.transaction(() => {
     prontas.forEach((m, i) => {
       // se ela sacou entre a leitura e a publicação da etapa 1, esse saque volta a contar na folha
@@ -200,42 +222,29 @@ const leitorEventos = config.rpcEventos && config.rpcEventos !== config.rpc
   : leitor;
 const LOTE_LOGS = 2000n;
 
-db.exec(`CREATE TABLE IF NOT EXISTS publicacao_pendente (
-  id INTEGER PRIMARY KEY CHECK (id = 1),  -- no máximo uma de cada vez
-  blocos INTEGER NOT NULL,
-  distribuido TEXT NOT NULL,
-  raiz TEXT NOT NULL,
-  hash_bloco TEXT NOT NULL,
-  arvore TEXT NOT NULL,                   -- a árvore exata que foi enviada
-  tx TEXT,                                -- NULL se caiu antes de a rede devolver o hash
-  desde_bloco TEXT NOT NULL,              -- bloco da rede antes do envio (para procurar o evento)
-  criada_em INTEGER NOT NULL
-)`);
-const lerPendente = db.prepare('SELECT * FROM publicacao_pendente WHERE id = 1');
+
+const lerPendente = db.prepare('SELECT blocos, distribuido, raiz, hash_bloco, tx, desde_bloco, criada_em FROM publicacao_pendente WHERE id = 1');
 const gravarPendente = db.prepare(`INSERT INTO publicacao_pendente (id, blocos, distribuido, raiz, hash_bloco, arvore, tx, desde_bloco, criada_em)
   VALUES (1, @blocos, @distribuido, @raiz, @hash_bloco, @arvore, NULL, @desde_bloco, @criada_em)`);
 const gravarTxPendente = db.prepare('UPDATE publicacao_pendente SET tx = ? WHERE id = 1');
 const apagarPendente = db.prepare('DELETE FROM publicacao_pendente WHERE id = 1');
-const mudancasEtapa1 = db.prepare('SELECT conta, lido FROM mudancas WHERE epoca IS NULL');
 
 let publicando = false;
 const MAX_FILA = 64; // igual ao do contrato (conferido na partida)
 const agoraUnix = () => Math.floor(Date.now() / 1000);
 
 /** Grava no banco o registro que a rede confirmou (a partir da pendente) e apaga a pendente. */
-function finalizar(p, tx, epoca, validaEm) {
+async function finalizar(p, tx, epoca, validaEm) {
   db.transaction(() => {
-    inserirEpoca.run(epoca, p.blocos, p.distribuido, p.raiz, p.arvore, tx, agoraUnix(), p.hash_bloco, validaEm);
+    inserirEpoca.run({ numero: epoca, tx, criada_em: agoraUnix(), valida_em: validaEm });
     marcarMudancas.run(epoca);
     fecharDiario(epoca);
     gravarEstado('blocos_publicados', p.blocos);
     gravarEstado('ultima_publicacao', agoraUnix());
     apagarPendente.run();
   })();
-  cacheArvore = null;
-  cachePendentes = null;
   try {
-    exportarRegistro(ultimaEpocaStmt.get());
+    await exportarRegistro(epoca);
     // a árvore completa só é necessária para as provas do registro em vigor; as antigas já estão
     // nos arquivos públicos (registros/<n>.json, também no B2). Guarda só as 3 últimas no banco.
     const ev = emVigorStmt.get();
@@ -319,37 +328,6 @@ export async function cuidarDaPendente() {
   } finally { publicando = false; }
 }
 
-/** Folhas do último registro: da árvore no banco ou, se ela já foi limpa, do arquivo público. */
-function folhasDe(e) {
-  if (e.arvore) return [...StandardMerkleTree.load(JSON.parse(e.arvore)).entries()].map(([, v]) => [v[0].toLowerCase(), BigInt(v[1])]);
-  const texto = lerRegistro(e.numero);
-  return texto ? JSON.parse(texto).saldos.map(([d, t]) => [d.toLowerCase(), BigInt(t)]) : null;
-}
-
-/** Nenhuma folha diminui. Exceção: a etapa 1 de uma mudança, que nunca fica abaixo do já sacado. */
-export function conferirFolhas(folhas, ultima) {
-  if (!ultima) return;
-  const antes = folhasDe(ultima);
-  if (!antes) throw new Error(`sem as folhas do registro ${ultima.numero} para conferir: publicação cancelada`);
-  const novas = new Map(folhas.map(([d, t]) => [d.toLowerCase(), BigInt(t)]));
-  const etapa1 = new Map(mudancasEtapa1.all().map((m) => [m.conta, BigInt(m.lido)]));
-  for (const [d, t] of antes) {
-    const n = novas.get(d) ?? 0n;
-    if (n >= t) continue;
-    if (etapa1.has(d) && n >= etapa1.get(d)) continue;
-    throw new Error(`a folha de ${d} cairia de ${t} para ${n}: publicação cancelada`);
-  }
-}
-
-/** Confere a prova de cada folha contra a raiz, com a verificação estática (sem usar o estado da árvore). */
-function conferirProvas(arvore) {
-  for (const [i, v] of arvore.entries()) {
-    if (!StandardMerkleTree.verify(arvore.root, ['address', 'uint256'], v, arvore.getProof(i))) {
-      throw new Error(`a prova de ${v[0]} não confere com a raiz: publicação cancelada`);
-    }
-  }
-}
-
 // ------------------------------------------------------------ registro em vigor × proposta (versão 3)
 
 /** O que a rede diz agora: o registro em vigor (contando as propostas cuja espera acabou) e a fila. */
@@ -371,7 +349,7 @@ async function lerRegistrosNaRede() {
   return { emVigor, esperando, fim, ultimaNaRede, recicladoNaRede };
 }
 
-const linhaDaEpoca = db.prepare('SELECT * FROM epocas WHERE numero = ?');
+const linhaDaEpoca = db.prepare(`SELECT ${EPOCA} FROM epocas WHERE numero = ?`);
 const reabrirDiario = db.prepare('UPDATE diario SET epoca = NULL WHERE epoca = ?');
 const reabrirMudancas = db.prepare('UPDATE mudancas SET epoca = NULL WHERE epoca = ?');
 const apagarEpoca = db.prepare('DELETE FROM epocas WHERE numero = ?');
@@ -401,8 +379,6 @@ async function desfazerCancelado(n) {
     gravarEstado('blocos_publicados', anterior ? anterior.blocos : 0);
     gravarEstado('ultima_publicacao', 0); // propõe de novo no próximo ciclo
   })();
-  cacheArvore = null;
-  cachePendentes = null;
   for (let i = ultimo; i >= n; i--) {
     try { apagarRegistro(i); } catch (err) { console.error(`não apagou o arquivo do registro cancelado ${i}:`, err.message); }
   }
@@ -422,9 +398,7 @@ export async function acompanharRegistros() {
     const r = linhaDaEpoca.get(rede.emVigor.epoca);
     if (r && r.raiz.toLowerCase() === rede.emVigor.raiz && r.valeu === 0) {
       marcarValeu.run(rede.emVigor.epoca);
-      cacheArvore = null;
-      cachePendentes = null;
-      try { exportarUltimo(); } catch (err) { console.error('erro ao exportar o registro em vigor:', err.message); }
+      try { await exportarUltimo(); } catch (err) { console.error('erro ao exportar o registro em vigor:', err.message); }
       console.log(`registro ${rede.emVigor.epoca} passou a valer`);
     }
   }
@@ -474,14 +448,14 @@ export async function publicarEpoca() {
     const blocos = atribuir();
     await moverSaldosDeLigadas();
 
-    const folhas = todosDestinos.all().map((d) => [d.destino, d.total]);
-    if (folhas.length === 0) return null;
+    // montagem e conferência das folhas e das provas no fio separado: a mineração não espera
+    const m = await pesado('registro', 'montar');
+    if (!m.folhas) return null;
     // o contrato não deixa o distribuído diminuir; entre as duas etapas de uma mudança a soma das
     // folhas pode ficar um pouco abaixo do último publicado (o saldo em trânsito continua contado)
-    const soma = folhas.reduce((s, f) => s + BigInt(f[1]), 0n);
+    const soma = BigInt(m.soma);
     const distribuido = soma > distribuidoNaRede ? soma : distribuidoNaRede;
-    const arvore = StandardMerkleTree.of(folhas, ['address', 'uint256']);
-    if (ultima && ultima.blocos === blocos && ultima.distribuido === distribuido.toString() && ultima.raiz === arvore.root) return null;
+    if (ultima && ultima.blocos === blocos && ultima.distribuido === distribuido.toString() && ultima.raiz === m.raiz) return null;
 
     // pré-checagens: tudo o que o contrato recusaria, e o que ele não confere (as folhas)
     if (BigInt(blocos) < blocosNaRede) throw new Error(`o banco tem ${blocos} blocos e a rede já ${blocosNaRede}: publicação cancelada`);
@@ -489,8 +463,7 @@ export async function publicarEpoca() {
     if (BigInt(blocos) > possiveis) throw new Error(`${blocos} blocos é mais do que o contrato permite agora (${possiveis}): publicação cancelada`);
     const limite = (await leitor.readContract({ ...c, functionName: 'emissaoAte', args: [BigInt(blocos)] })) + recicladoNaRede;
     if (distribuido > limite) throw new Error(`distribuição ${distribuido} acima do limite do contrato ${limite}: publicação cancelada`);
-    conferirFolhas(folhas, ultima);
-    conferirProvas(arvore);
+    if (m.problema) throw new Error(m.problema); // folha que diminuiria ou prova que não confere (fio.js)
     // âncora do histórico: o hash encadeado do último bloco vai junto para o contrato
     const hashBloco = blocos > 0 ? hashDoBlocoN.get(blocos)?.hash : '0x' + '0'.repeat(64);
     if (!hashBloco) throw new Error(`bloco ${blocos} sem hash: publicação cancelada`);
@@ -498,15 +471,15 @@ export async function publicarEpoca() {
     if ((await leitor.readContract({ ...c, functionName: 'cossignatario' })) !== '0x0000000000000000000000000000000000000000') {
       throw new Error('o cossignatário está ligado no contrato, mas este servidor ainda não sabe pedir a assinatura dele: publicação suspensa');
     }
-    const args = [BigInt(blocos), distribuido, arvore.root, hashBloco, '0x'];
+    const args = [BigInt(blocos), distribuido, m.raiz, hashBloco, '0x'];
     await leitor.simulateContract({ ...c, functionName: 'publicar', args, account: escritor.account });
 
     // grava a pendente ANTES de enviar: se cair daqui em diante, a próxima rodada procura na rede
-    gravarPendente.run({ blocos, distribuido: distribuido.toString(), raiz: arvore.root, hash_bloco: hashBloco,
-      arvore: JSON.stringify(arvore.dump()), desde_bloco: (await leitorEventos.getBlockNumber({ cacheTime: 0 })).toString(), criada_em: agoraUnix() });
+    gravarPendente.run({ blocos, distribuido: distribuido.toString(), raiz: m.raiz, hash_bloco: hashBloco,
+      arvore: m.arvore, desde_bloco: (await leitorEventos.getBlockNumber({ cacheTime: 0 })).toString(), criada_em: agoraUnix() });
     const hash = await escritor.writeContract({ ...c, functionName: 'publicar', args });
     gravarTxPendente.run(hash);
-    console.log(`registro enviado: tx ${hash} (${blocos} blocos, ${folhas.length} endereços); esperando ${config.confirmacoes} confirmação(ões)`);
+    console.log(`registro enviado: tx ${hash} (${blocos} blocos, ${m.folhas} endereços); esperando ${config.confirmacoes} confirmação(ões)`);
     try {
       await leitor.waitForTransactionReceipt({ hash, confirmations: config.confirmacoes, timeout: config.reciboTimeoutS * 1000 });
     } catch (e) {
@@ -540,21 +513,51 @@ export async function conferirNaPartida() {
   }
 }
 
-let cacheArvore = null;
+// Registros em formato compacto (fio.js, tarefa "compacto"): 56 bytes por endereço, em ordem, mais os nós
+// da árvore no registro em vigor. Procurar um endereço é uma busca binária, com qualquer número de contas.
+const compactos = new Map(); // `${numero}:${raiz}` -> { promessa, comNos }
+function compacto(e, comNos) {
+  const chave = `${e.numero}:${e.raiz}`;
+  const tem = compactos.get(chave);
+  if (tem && (tem.comNos || !comNos)) return tem.promessa;
+  const promessa = pesado('registro', 'compacto', { numero: e.numero, comNos })
+    .then((r) => ({ linhas: Buffer.from(r.linhas), nos: r.nos && Buffer.from(r.nos) }));
+  const novo = { promessa, comNos };
+  compactos.set(chave, novo);
+  promessa.catch(() => { if (compactos.get(chave) === novo) compactos.delete(chave); });
+  // esquece os registros que não estão mais em vigor nem esperando
+  const usados = new Set([emVigorStmt.get(), ...pendentesStmt.all()].filter(Boolean).map((x) => `${x.numero}:${x.raiz}`));
+  for (const k of compactos.keys()) if (k !== chave && !usados.has(k)) compactos.delete(k);
+  return promessa;
+}
+/** { total, posicao } do endereço no registro compacto, ou null. */
+function procurar(linhas, destino) {
+  if (!/^0x[0-9a-f]{40}$/.test(destino)) return null;
+  const alvo = Buffer.from(destino.slice(2), 'hex');
+  let a = 0, b = linhas.length / 56 - 1;
+  while (a <= b) {
+    const meio = (a + b) >> 1, i = meio * 56;
+    const c = linhas.compare(alvo, 0, 20, i, i + 20);
+    if (c === 0) return { total: BigInt('0x' + linhas.toString('hex', i + 20, i + 52)).toString(), posicao: linhas.readUInt32BE(i + 52) };
+    if (c < 0) a = meio + 1; else b = meio - 1;
+  }
+  return null;
+}
 
 /** Prova de saque do endereço no registro em vigor (o proposto só serve depois que valer). */
-export function prova(destino) {
+export async function prova(destino) {
   const e = emVigorStmt.get();
   if (!e) return null;
-  if (!cacheArvore || cacheArvore.numero !== e.numero) {
-    cacheArvore = { numero: e.numero, arvore: StandardMerkleTree.load(JSON.parse(e.arvore)) };
+  const { linhas, nos } = await compacto(e, true);
+  const achado = procurar(linhas, destino);
+  if (!achado) return { epoca: e.numero, raiz: e.raiz, total: '0', prova: null };
+  const caminho = [];
+  for (let i = achado.posicao; i > 0; i = (i - 1) >> 1) {
+    const irmao = i % 2 ? i + 1 : i - 1;
+    caminho.push('0x' + nos.toString('hex', irmao * 32, irmao * 32 + 32));
   }
-  for (const [i, v] of cacheArvore.arvore.entries()) {
-    if (v[0].toLowerCase() === destino) {
-      return { epoca: e.numero, raiz: e.raiz, total: v[1], prova: cacheArvore.arvore.getProof(i) };
-    }
-  }
-  return { epoca: e.numero, raiz: e.raiz, total: '0', prova: null };
+  if (!StandardMerkleTree.verify(e.raiz, ['address', 'uint256'], [destino, achado.total], caminho)) throw new Error(`a prova de ${destino} não confere com o registro ${e.numero}`);
+  return { epoca: e.numero, raiz: e.raiz, total: achado.total, prova: caminho };
 }
 
 const formatoEpoca = (e) => (e ? { numero: e.numero, blocos: e.blocos, distribuido: e.distribuido, raiz: e.raiz, hashBloco: e.hash_bloco || null, tx: e.tx, criadaEm: e.criada_em, validaEm: e.valida_em ?? e.criada_em } : null);
@@ -573,18 +576,8 @@ export function propostasEsperando() {
   return pendentesStmt.all().map(formatoEpoca);
 }
 
-// total de cada endereço em cada registro que espera (para a carteira mostrar quando o pendente libera)
-let cachePendentes = null;
 /** Para um endereço: em cada registro que espera, o total dele e quando passa a valer. */
 export function liberacoes(destino) {
-  const pend = pendentesStmt.all();
-  const chave = pend.map((e) => e.numero + ':' + e.raiz).join(',');
-  if (!cachePendentes || cachePendentes.chave !== chave) {
-    cachePendentes = { chave, porRegistro: pend.map((e) => {
-      const m = new Map();
-      for (const [d, t] of (e.arvore ? [...StandardMerkleTree.load(JSON.parse(e.arvore)).entries()].map(([, v]) => v) : JSON.parse(lerRegistro(e.numero) || '{"saldos":[]}').saldos)) m.set(String(d).toLowerCase(), String(t));
-      return { registro: e.numero, validaEm: e.valida_em, totais: m };
-    }) };
-  }
-  return cachePendentes.porRegistro.map((r) => ({ registro: r.registro, validaEm: r.validaEm, total: r.totais.get(destino) || '0' }));
+  return Promise.all(pendentesStmt.all().map(async (e) => ({ registro: e.numero, validaEm: e.valida_em,
+    total: procurar((await compacto(e, false)).linhas, destino)?.total || '0' })));
 }
