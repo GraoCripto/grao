@@ -1,0 +1,42 @@
+titulo: Cápsula do tempo — GRAO
+descricao: Escreva uma carta que só abre na data que você escolher. A carta é fechada no seu navegador: antes do dia, ninguém lê.
+scripts: pagina-capsula
+---
+<div id="cp-escrever">
+  <span class="sobretitulo">Cartas para o futuro</span>
+  <h1>Cápsula do tempo</h1>
+  <p class="lead">Escreva hoje, escolha o dia e lacre. Você recebe um cartão com um link e um QR Code para entregar a quem vai abrir.</p>
+  <div class="cp-dupla">
+    <form class="cp-papel cp-form" id="cp-form">
+      <div class="cp-campos">
+        <label for="cp-para">Para<input type="text" id="cp-para" maxlength="60" autocomplete="off" placeholder="Quem vai abrir"></label>
+        <label for="cp-de">De (se quiser)<input type="text" id="cp-de" maxlength="60" autocomplete="off" placeholder="Seu nome"></label>
+      </div>
+      <label for="cp-texto">Carta<textarea id="cp-texto" rows="9" placeholder="O que você quer dizer para essa pessoa no futuro?"></textarea></label>
+      <p class="cp-nota" id="cp-sobra"></p>
+      <label for="cp-data">Abre em<input type="date" id="cp-data" required></label>
+      <p class="cp-nota">De amanhã até 5 anos.</p>
+      <fieldset class="cp-cores"><legend>Cor do lacre</legend><label class="cp-cor vermelho"><input type="radio" name="cp-cor" value="vermelho" checked><span>Vermelho</span></label><label class="cp-cor azul"><input type="radio" name="cp-cor" value="azul"><span>Azul</span></label><label class="cp-cor verde"><input type="radio" name="cp-cor" value="verde"><span>Verde</span></label><label class="cp-cor dourado"><input type="radio" name="cp-cor" value="dourado"><span>Dourado</span></label></fieldset>
+      <button class="botao largo" type="submit" id="cp-lacrar" disabled></button>
+      <p class="g-status" id="cp-status" role="status"></p>
+    </form>
+    <div>
+      <div id="cp-previa"></div>
+      <p class="cp-previa-para" id="cp-previa-para"></p>
+      <div class="cartao oculto" id="cp-guardados"><h2>Cartões guardados neste navegador</h2><ul class="fz-vizinhos" id="cp-lista"></ul><p class="suave">Quem usar este navegador consegue ver estes cartões.</p></div>
+    </div>
+  </div>
+  <div class="cartao cp-regras">
+    <h2>Antes de escrever, leia</h2>
+    <ul>
+      <li><strong>Quem lê:</strong> antes da data, ninguém. A carta é cifrada no seu navegador e a chave só existe no cartão. Nós guardamos a carta sem a chave; quem tem o cartão só recebe a carta no dia.</li>
+      <li><strong>O cartão é a única chave.</strong> Se todos os cartões se perderem, a carta se perde, e nem nós conseguimos abrir. Entregue um, guarde outro.</li>
+      <li><strong>Qualquer pessoa com o link</strong> vê o envelope com os nomes e, depois da data, lê a carta.</li>
+      <li><strong>Não dá para mudar</strong> nem apagar uma carta lacrada, nem adiantar a data.</li>
+      <li><strong>Não mandamos aviso por e-mail.</strong> O botão "Pôr na agenda" cria um lembrete para o dia.</li>
+      <li><strong>Depende de este site existir na data.</strong> O Grão é um projeto experimental e não podemos garantir isso por anos. Não guarde aqui testamento, senha ou algo que não possa se perder.</li>
+      <li><strong>Preço:</strong> 5.000 GRAO mais 1.000 por ano de espera (ano começado conta). O GRAO é queimado.</li>
+    </ul>
+  </div>
+</div>
+<div id="cp-cartao" class="oculto" aria-live="polite"></div>

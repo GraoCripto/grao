@@ -1,0 +1,53 @@
+titulo: Grão Farm — GRAO
+descricao: Plant coffee, cross seeds, discover new coffees and help build the village. A calm game linked to GRAO mining.
+scripts: pagina-fazenda
+---
+<span class="sobretitulo">Game</span>
+<h1>Grão Farm</h1>
+<p class="lead">Plant, water and come back later to harvest. Cross two coffees and discover one nobody has: you get to name it.</p>
+
+<div class="fz-dupla">
+  <div class="fz-esq">
+    <div class="fz-moldura"><canvas id="fz-cena" tabindex="0" role="application" aria-label="Farm map. Use the arrow keys to move and Enter to tap."></canvas><span class="fz-selo" id="fz-estacao"></span>
+      <div class="fz-zoom" role="group" aria-label="Map view"><button type="button" id="fz-mais" aria-label="Zoom in">+</button><button type="button" id="fz-menos" aria-label="Zoom out">−</button><button type="button" id="fz-ver" aria-label="See the whole farm or the main area">⤢</button><button type="button" id="fz-ver-vila" aria-label="See the village" title="See the village"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M1 12l6-6 6 6v8H1zM14.500 20v-8.600L10.400 7.300 15 3l8 7.500V20z"/></svg></button></div></div>
+    <div class="fz-tudo oculto" id="fz-tudo"><button type="button" class="botao" id="fz-tudo-colher"></button><button type="button" class="botao secundario" id="fz-tudo-regar"></button><button type="button" class="botao secundario" id="fz-tudo-plantar"></button></div>
+    <div class="fz-barra-acao">
+      <div class="segmentos oculto" id="fz-modos" role="group" aria-label="What tapping the map does"><button type="button" data-modo="cuidar" aria-pressed="true">Take care</button><button type="button" data-modo="adubo" aria-pressed="false">Fertilize</button><button type="button" data-modo="arar" aria-pressed="false">New plot</button><button type="button" data-modo="mover" aria-pressed="false">Move</button><button type="button" data-modo="guardar" aria-pressed="false">Store</button></div>
+      <p class="g-status" id="fz-recado" role="status"></p>
+    </div>
+    <div class="fz-numeros oculto" id="fz-numeros"><div><b id="fz-n-sacas">0</b><span>bags</span></div><div><b id="fz-n-adubo">0</b><span>fertilizer</span></div><div><b id="fz-n-nivel">1</b><span>level</span></div><div><b id="fz-n-descobertas">0</b><span>discoveries</span></div><div><b id="fz-n-grao">0</b><span>GRAO</span></div><p class="suave" id="fz-mina"></p></div>
+  </div>
+  <div class="cartao fz-painel" id="fz-painel"><p class="suave">Loading…</p></div>
+</div>
+
+<div class="cartao fz-novidades oculto" id="fz-avisos-caixa"><h2>News</h2><ul id="fz-avisos"></ul></div>
+
+<section class="fz-secao">
+  <h2>The village</h2>
+  <div class="cartao fz-vila"><span id="fz-vila"></span>
+    <div><h3 id="fz-vila-titulo"></h3><div class="fz-trilho"><div id="fz-barra"></div></div><p id="fz-vila-txt"></p></div><button type="button" class="botao secundario" id="fz-vila-mapa">See it on the map</button></div>
+</section>
+
+<section class="fz-secao">
+  <h2>Discovered coffees</h2>
+  <p class="suave" id="fz-cat-n"></p>
+  <div class="fz-catalogo" id="fz-catalogo"></div>
+  <button type="button" class="botao secundario oculto" id="fz-cat-mais">Show all</button>
+</section>
+
+<details class="cartao co-regras">
+  <summary>How it works</summary>
+  <ul>
+    <li><strong>Planting:</strong> a coffee takes 6 to 17 hours. Watered, it grows twice as fast for 3 hours. Arábica is free and never runs out.</li>
+    <li><strong>Special seeds:</strong> each harvest returns two seeds of the same coffee. Rarer ones take longer and yield more bags.</li>
+    <li><strong>Land without limit:</strong> make as many plots as you like and expand the land. Each one costs a little more than the last. Plots, trees and decorations can be moved anywhere, any time.</li>
+    <li><strong>New areas:</strong> the woods around the farm are three areas you open with bags. On the hill, rare coffees yield more; by the river, watering lasts longer; in the orchard, animals and fruit yield double.</li>
+    <li><strong>House:</strong> it has five sizes, and you choose the colours of the walls, roof and door.</li>
+    <li><strong>Drying yard:</strong> from level 3. Bags left to dry come back in 4 hours with half as many again.</li>
+    <li><strong>Fertilizer:</strong> puts a plant 2 hours ahead. You get 1 for every 30 blocks you mined in. The game never starts mining: you do, on the Mine page.</li>
+    <li><strong>The village:</strong> it is across the river and is the same for everyone. Bags harvested by everyone add up to the building of the week, Monday to Sunday (Brasília time). When the goal is reached, everyone who harvested gets 3 fertilizers.</li>
+    <li><strong>The mining tree</strong> grows with the days you mined.</li>
+    <li><strong>GRAO:</strong> what you put on the farm is burned (destroyed) and only works in the game. So do the bags: they do not become GRAO or money. It is just for fun.</li>
+    <li><strong>Public:</strong> anyone can see your farm, your nickname or address, and the coffees you discovered.</li>
+  </ul>
+</details>

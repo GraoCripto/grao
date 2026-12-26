@@ -37,6 +37,7 @@ const ERROS_EN = [
   [/sem conexão com o servidor/i, 'no connection to the server'],
   [/a mineração ainda não começou/i, 'mining has not started yet'],
   [/minuto encerrado/i, 'minute already closed'],
+  [/pedido de pagamento desconhecido/i, 'Unknown payment request; reload the page.'], [/a taxa da rede mudou/i, 'The network fee changed; try again.'], [/taxa da rede está alta/i, 'The network fee is too high right now; try later.'], [/já foi enviado ou ficou velho/i, 'This payment was already sent or is too old; try again.'], [/pagamentos sem taxa por dia/i, 'You reached today\'s limit of fee-free payments; try tomorrow or use MetaMask.'],
   [/a identidade deste navegador não é/i, 'The identity in this browser is not the one of this account.'],
 ];
 export function erroTxt(msg) {

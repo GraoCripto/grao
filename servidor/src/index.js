@@ -19,9 +19,11 @@ import { acompanharLivro, resumoLivro } from './livro.js';
 import { mercado } from './mercado.js';
 import { completarPool, historicoPool } from './pool.js';
 import * as comunidade from './comunidade.js';
+import * as fazenda from './fazenda.js';
+import * as capsula from './capsula.js';
 import { prepararDesafios, desafiosDe, descricaoRegra } from './desafio.js';
 import { MAX_SHARES_MINUTO } from './minerio.js';
-import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
+import { taxasAtivo, situacaoTaxas, situacaoTx, sacarSemTaxa, enviarSemTaxa, prepararQueima, mandarQueima, saldoNaRede, situacaoSaqueAuto, mudarSaqueAuto, rodarSaquesAuto } from './patrocinio.js';
 import { exportarFaltantes, lerRegistro } from './registros.js';
 import { recompensaDoBloco, emissaoAte } from '../../comum/curva.js';
 
@@ -424,10 +426,10 @@ const servidor = http.createServer(async (req, res) => {
       try { return responder(res, 200, await mudarSaqueAuto(await lerCorpo(req))); }
       catch (e) { return responder(res, e.status || 400, { erro: String(e.message || e).slice(0, 200) }); }
     }
-    if (req.method === 'POST' && (p === '/api/sacar-sem-taxa' || p === '/api/enviar-sem-taxa')) {
+    if (req.method === 'POST' && (p === '/api/sacar-sem-taxa' || p === '/api/enviar-sem-taxa' || ((fazenda.ligada || capsula.ligada) && (p === '/api/queima/preparar' || p === '/api/queima/mandar')))) {
       try {
         const corpo = await lerCorpo(req);
-        const r = p === '/api/sacar-sem-taxa' ? await sacarSemTaxa(corpo.conta, ip) : await enviarSemTaxa(corpo, ip);
+        const r = p === '/api/queima/preparar' ? await prepararQueima(corpo) : p === '/api/queima/mandar' ? await mandarQueima(corpo, ip) : p === '/api/sacar-sem-taxa' ? await sacarSemTaxa(corpo.conta, ip) : await enviarSemTaxa(corpo, ip);
         return responder(res, 200, r);
       } catch (e) {
         if (e.status) return responder(res, e.status, { erro: e.message });
@@ -504,6 +506,25 @@ const servidor = http.createServer(async (req, res) => {
         if (rota === '/apagar') return responder(res, 200, comunidade.apagarPost(corpo, eu));
         if (rota === '/moderar') return responder(res, 200, comunidade.moderarPeloSite(corpo, eu));
       }
+      return responder(res, 404, { erro: 'rota desconhecida' });
+    }
+    // Fazenda (fazenda.js): olhar é aberto; jogar usa a mesma entrada da Comunidade
+    if (fazenda.ligada && (p === '/api/fazenda' || p.startsWith('/api/fazenda/'))) {
+      const rota = p.slice('/api/fazenda'.length);
+      const eu = comunidade.quemEh(req.headers.authorization);
+      if (req.method === 'GET') {
+        if (rota === '') return responder(res, 200, fazenda.geral());
+        if (rota === '/cafes') return responder(res, 200, fazenda.catalogo());
+        if (rota === '/minha') return responder(res, 200, fazenda.minha(eu));
+        if ((m = rota.match(/^\/ver\/(0x[0-9a-fA-F]{40})$/))) return responder(res, 200, fazenda.ver(m[1]));
+      }
+      if (req.method === 'POST') return responder(res, 200, fazenda.agir(rota.slice(1), await lerCorpo(req), eu));
+      return responder(res, 404, { erro: 'rota desconhecida' });
+    }
+    // Cápsula do tempo (capsula.js): cartas fechadas no navegador, entregues só depois da data
+    if (capsula.ligada && (p === '/api/capsula' || p.startsWith('/api/capsula/'))) {
+      if (p === '/api/capsula') return responder(res, 200, req.method === 'POST' ? capsula.criar(await lerCorpo(req), ip) : capsula.resumo());
+      if (req.method === 'GET' && (m = p.match(/^\/api\/capsula\/([0-9a-f]{32})$/))) return responder(res, 200, capsula.ver(m[1]));
       return responder(res, 404, { erro: 'rota desconhecida' });
     }
     // moderação pelos botões do aviso no celular: POST faz; GET mostra uma página com o botão

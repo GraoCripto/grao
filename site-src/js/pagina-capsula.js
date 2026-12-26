@@ -1,0 +1,154 @@
+// Cápsula do tempo. Duas telas no mesmo endereço: escrever (/capsula) e o cartão (/capsula#<carta>.<chave>).
+// A chave fica depois do "#": o navegador não a manda para o servidor.
+import qrcode from 'qrcode-generator';
+import { $, el, t, EN, LOCALE, inteiro } from './util.js';
+import { chamar } from './entrada.js';
+import { queimar, motivo } from './queima.js';
+import { envelope } from './fazenda-desenho.js';
+import * as K from '../../comum/capsula.js';
+
+const GUARDADOS = 'grao-capsulas', RASCUNHO = 'grao-capsula-rascunho';
+const lerLista = () => { try { const l = JSON.parse(localStorage.getItem(GUARDADOS) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+const gravar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const linkDe = (id, chave) => `${location.origin}${EN ? '/en' : ''}/capsula#${id}.${chave}`;
+const dataTxt = (unix) => new Date(unix * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
+const html = (tag, props, codigo) => { const e = el(tag, props); e.innerHTML = codigo; return e; };
+const dizer = (id) => (txt, ruim = false) => { $(id).textContent = txt; $(id).className = 'g-status' + (ruim ? ' ruim' : ''); };
+function falta(s) {
+  if (s <= 0) return t('Já pode abrir', 'Ready to open');
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return d ? t(`${inteiro(d)} ${d === 1 ? 'dia' : 'dias'} e ${h} h`, `${inteiro(d)} ${d === 1 ? 'day' : 'days'} and ${h} h`) : t(`${h} h ${m} min ${s % 60} s`, `${h} h ${m} min ${s % 60} s`);
+}
+
+// ------------------------------------------------------------------ escrever
+const F = { para: $('cp-para'), de: $('cp-de'), texto: $('cp-texto'), data: $('cp-data') };
+const cor = () => document.querySelector('[name=cp-cor]:checked').value;
+const diaMais = (dias) => new Date(Date.now() + dias * 86400e3 - 3 * 3600e3).toISOString().slice(0, 10);
+const preco = () => { const u = K.diaParaUnix(F.data.value); return u && K.precoDaCarta(u, Date.now() / 1000); };
+const sobra = () => K.TEXTO_BYTES_MAX - new TextEncoder().encode(F.texto.value).length;
+function previa() {
+  const p = preco(), s = sobra();
+  $('cp-lacrar').textContent = p ? t(`Lacrar e pagar ${inteiro(p)} GRAO`, `Seal and pay ${inteiro(p)} GRAO`) : t('Lacrar', 'Seal');
+  $('cp-lacrar').disabled = !p || s < 0 || !F.para.value.trim() || !F.texto.value.trim();
+  $('cp-sobra').textContent = s < 0 ? t('A carta passou do tamanho.', 'The letter is too long.') : s < 1500 ? t(`Cabem mais ${inteiro(s)} letras.`, `${inteiro(s)} letters left.`) : '';
+  $('cp-previa').innerHTML = envelope(cor());
+  $('cp-previa-para').textContent = F.para.value.trim() ? t('Para ', 'To ') + F.para.value.trim() : '';
+  gravar(RASCUNHO, F.texto.value || F.para.value ? { para: F.para.value, de: F.de.value, texto: F.texto.value, data: F.data.value, cor: cor() } : null);
+}
+$('cp-form').addEventListener('input', previa);
+$('cp-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const st = dizer('cp-status');
+  $('cp-lacrar').disabled = true;
+  try {
+    const chave = K.novaChave(), de = F.de.value.trim(), para = F.para.value.trim();
+    const r = await chamar('/api/capsula', { capa: await K.fechar(chave, 'capa', { para, de }), corpo: await K.fechar(chave, 'corpo', { texto: F.texto.value.trim() }), data: F.data.value, cor: cor() });
+    // o cartão é guardado antes de pagar: assim ninguém paga por uma carta cuja chave se perdeu
+    if (!gravar(GUARDADOS, [{ id: r.id, chave, para, abreEm: r.abreEm }, ...lerLista()].slice(0, 200))) throw new Error(t('este navegador não deixa guardar o cartão (janela anônima?). Nada foi pago.', 'this browser does not allow storing the card (private window?). Nothing was paid.'));
+    F.texto.value = F.para.value = ''; gravar(RASCUNHO, null); st('');
+    location.hash = `${r.id}.${chave}`;
+  } catch (e) { st(e.message, true); previa(); }
+});
+
+function desenharGuardados() {
+  const l = lerLista();
+  $('cp-guardados').classList.toggle('oculto', !l.length);
+  $('cp-lista').replaceChildren(...l.map((c) => el('li', {}, el('span', {}, el('strong', {}, t('Para ', 'To ') + c.para), el('small', { class: 'suave' }, t('abre em ', 'opens on ') + dataTxt(c.abreEm))), el('a', { class: 'botao secundario pequeno', href: `#${c.id}.${c.chave}` }, t('Ver o cartão', 'See the card')))));
+}
+
+// ------------------------------------------------------------------ cartão e leitura
+let relogio = null, atual = null, aberturaPedida = false;
+async function mostrarCartao(c) {
+  const caixa = $('cp-cartao');
+  clearInterval(relogio); atual = c.id;
+  caixa.replaceChildren(el('p', { class: 'suave' }, t('Buscando a carta…', 'Looking for the letter…')));
+  let v, capa;
+  try { v = await chamar('/api/capsula/' + c.id); } catch (e) {
+    caixa.replaceChildren(el('h1', {}, e.status === 404 ? t('Essa carta não existe', 'This letter does not exist') : t('Não deu para buscar a carta', 'Could not get the letter')), el('p', {}, e.status === 404 ? t('Confira se o link está completo. Cartas que não foram pagas em 7 dias são apagadas.', 'Check that the link is complete. Letters not paid within 7 days are deleted.') : e.message), el('a', { class: 'botao', href: '#' }, t('Escrever uma carta', 'Write a letter')));
+    return;
+  }
+  if (atual !== c.id) return;
+  try { capa = await K.abrir(c.chave, 'capa', v.capa); } catch {
+    caixa.replaceChildren(el('h1', {}, t('O link está incompleto', 'The link is incomplete')), el('p', {}, t('A parte final do link é a chave da carta, e ela não confere. Peça o cartão de novo a quem escreveu.', 'The last part of the link is the key to the letter, and it does not match. Ask the writer for the card again.'))); return;
+  }
+  const minha = lerLista().some((x) => x.id === c.id), para = String(capa.para || ''), de = String(capa.de || '');
+  const env = html('div', { class: 'cp-envelope' }, envelope(v.cor));
+  const titulo = el('h1', { id: 'cp-titulo' }, t('Para ', 'To ') + para);
+
+  if (v.situacao === 'aberta') {
+    if (!aberturaPedida) {
+      caixa.replaceChildren(env, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t('Chegou o dia.', 'The day has come.')),
+        el('button', { type: 'button', class: 'botao botao-grande', id: 'cp-abrir', onclick: () => { aberturaPedida = true; mostrarCartao(c); } }, t('Abrir a carta', 'Open the letter')));
+      return;
+    }
+    const { texto } = await K.abrir(c.chave, 'corpo', v.corpo);
+    caixa.replaceChildren(titulo, el('div', { class: 'cp-papel', id: 'cp-lida' }, String(texto)), ...(de ? [el('p', { class: 'cp-assina' }, de)] : []),
+      el('div', { class: 'botoes cp-nao-imprime' }, el('button', { type: 'button', class: 'botao secundario', onclick: () => print() }, t('Imprimir', 'Print')), el('a', { class: 'botao', href: '#' }, t('Escrever uma carta', 'Write a letter'))));
+    return;
+  }
+
+  if (v.situacao === 'esperando-pagamento') {
+    const status = el('p', { class: 'g-status', id: 'cp-pagar-status', role: 'status' });
+    const conta = (txt, ruim = false) => { status.textContent = txt; status.className = 'g-status' + (ruim ? ' ruim' : ''); };
+    const devido = v.preco - v.pago;
+    const b = el('button', { type: 'button', class: 'botao botao-grande', id: 'cp-pagar', onclick: async () => {
+      b.disabled = true;
+      try {
+        const h = await queimar({ grao: devido, ref: v.ref, dizer: conta, pergunta: t(`Queimar ${inteiro(devido)} GRAO para lacrar esta carta até ${dataTxt(v.abreEm)}?`, `Burn ${inteiro(devido)} GRAO to seal this letter until ${dataTxt(v.abreEm)}?`) });
+        if (!h) conta('');
+        for (let i = 0; h && i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          if (atual !== c.id) return;
+          const n = await chamar('/api/capsula/' + c.id).catch(() => null);
+          if (n && n.situacao !== 'esperando-pagamento') return void mostrarCartao(c);
+        }
+        if (h) conta(t('A queima foi feita, mas o servidor ainda não leu. Volte a esta página em alguns minutos.', 'The burn went through, but the server has not read it yet. Come back to this page in a few minutes.'));
+      } catch (e) { conta(motivo(e), true); }
+      b.disabled = false;
+    } }, t(`Pagar ${inteiro(devido)} GRAO e lacrar`, `Pay ${inteiro(devido)} GRAO and seal`));
+    caixa.replaceChildren(env, titulo, el('p', { class: 'lead' }, t(`Falta pagar para lacrar. Ela abre em ${dataTxt(v.abreEm)}.`, `Payment is needed to seal it. It opens on ${dataTxt(v.abreEm)}.`)), b, status,
+      el('p', { class: 'suave' }, t('O GRAO é queimado (destruído). Dá para pagar com a carteira deste site, sem taxa, ou com a MetaMask. Sem pagamento, a carta é apagada em 7 dias.', 'The GRAO is burned (destroyed). You can pay with this site\'s wallet, with no fee, or with MetaMask. Without payment, the letter is deleted in 7 days.')), el('a', { href: '#' }, t('Voltar', 'Back')));
+    return;
+  }
+
+  // lacrada: envelope com a contagem e, para quem escreveu (ou quem quiser guardar), o cartão
+  const conta = el('p', { class: 'cp-conta', id: 'cp-conta' }), t0 = performance.now();
+  const andar = () => { const s = Math.ceil(v.abreEm - v.agora - (performance.now() - t0) / 1000); conta.textContent = falta(s); if (s <= 0) { clearInterval(relogio); setTimeout(() => mostrarCartao(c), 1500); } };
+  andar(); relogio = setInterval(andar, 1000);
+  const url = linkDe(c.id, c.chave), q = qrcode(0, 'M'); q.addData(url); q.make();
+  const copiar = el('button', { type: 'button', class: 'botao', id: 'cp-copiar', onclick: async () => { try { await navigator.clipboard.writeText(url); copiar.textContent = t('Copiado!', 'Copied!'); } catch { copiar.textContent = t('Copie o link acima', 'Copy the link above'); } } }, t('Copiar o link', 'Copy the link'));
+  const convite = t(`${para}, tem uma carta para você. Ela abre em ${dataTxt(v.abreEm)}. Guarde este cartão: sem ele, ninguém consegue ler.`, `${para}, there is a letter for you. It opens on ${dataTxt(v.abreEm)}. Keep this card: without it, nobody can read it.`);
+  caixa.replaceChildren(...(minha ? [el('div', { class: 'aviso cp-nao-imprime' }, el('strong', {}, t('Carta lacrada. Agora entregue o cartão.', 'Letter sealed. Now hand over the card.')), ' ', t('Mande o link ou imprima o cartão, e guarde uma cópia. A chave da carta só existe nele: se todos os cartões se perderem, a carta também se perde, e nem nós conseguimos abrir.', 'Send the link or print the card, and keep a copy. The key to the letter exists only there: if every card is lost, so is the letter, and not even we can open it.'))] : []),
+    el('div', { class: 'cp-impresso' }, env, titulo, el('p', { class: 'lead' }, (de ? t(`${de} escreveu uma carta para você. `, `${de} wrote you a letter. `) : '') + t(`Ela abre em ${dataTxt(v.abreEm)}.`, `It opens on ${dataTxt(v.abreEm)}.`)), conta,
+      html('div', { class: 'cp-qr', role: 'img', 'aria-label': 'QR Code' }, q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })), el('p', { class: 'mono cp-link', id: 'cp-link' }, url), el('p', { class: 'cp-so-impresso' }, convite)),
+    el('div', { class: 'botoes cp-nao-imprime' }, copiar, ...(navigator.share ? [el('button', { type: 'button', class: 'botao secundario', onclick: () => navigator.share({ text: convite, url }).catch(() => {}) }, t('Enviar', 'Share'))] : []),
+      el('button', { type: 'button', class: 'botao secundario', id: 'cp-imprimir', onclick: () => print() }, t('Imprimir o cartão', 'Print the card')),
+      el('button', { type: 'button', class: 'botao secundario', id: 'cp-agenda', onclick: () => agenda(v, convite, url) }, t('Pôr na agenda', 'Add to calendar'))),
+    el('p', { class: 'suave cp-nao-imprime' }, t('"Pôr na agenda" baixa um lembrete para o dia, com o link, que serve no celular e no computador.', '"Add to calendar" downloads a reminder for the day, with the link, for phone or computer.')), el('a', { class: 'cp-nao-imprime', href: '#' }, t('Escrever outra carta', 'Write another letter')));
+}
+/** Lembrete para o dia (arquivo .ics, feito aqui no navegador). */
+function agenda(v, texto, url) {
+  const z = (u) => new Date(u * 1000).toISOString().replace(/[-:]|\.\d+/g, ''), esc = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\s+/g, ' ');
+  const inicio = v.abreEm + 9 * 3600; // 9 h de Brasília
+  // linhas de no máximo 75 bytes, como o formato pede
+  const dobra = (l) => { let s = '', n = 0; for (const ch of l) { const b = new TextEncoder().encode(ch).length; if (n + b > 73) { s += '\r\n '; n = 1; } s += ch; n += b; } return s; };
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Grao//Capsula//PT', 'BEGIN:VEVENT', `UID:${v.id}@graocripto.com.br`, `DTSTAMP:${z(v.agora)}`, `DTSTART:${z(inicio)}`, `DTEND:${z(inicio + 1800)}`, `SUMMARY:${esc(t('Abrir a carta da Cápsula do tempo', 'Open the Time capsule letter'))}`, `DESCRIPTION:${esc(texto + ' ' + url)}`, `URL:${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:GRAO', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(dobra).join('\r\n') + '\r\n';
+  const a = el('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: t('carta', 'letter') + '.ics' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function rota() {
+  const c = K.lerCartao(location.hash);
+  aberturaPedida = false; clearInterval(relogio); atual = null;
+  $('cp-escrever').classList.toggle('oculto', Boolean(c)); $('cp-cartao').classList.toggle('oculto', !c);
+  if (c) mostrarCartao(c); else { desenharGuardados(); previa(); }
+  scrollTo(0, 0);
+}
+{
+  let r = null; try { r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); } catch {}
+  F.data.min = diaMais(1); F.data.max = diaMais(Math.floor(K.ANOS_MAX * 365.25));
+  F.data.value = r?.data || diaMais(365);
+  if (r) { F.para.value = r.para || ''; F.de.value = r.de || ''; F.texto.value = r.texto || ''; const i = document.querySelector(`[name=cp-cor][value="${K.CORES.includes(r.cor) ? r.cor : 'vermelho'}"]`); if (i) i.checked = true; }
+}
+addEventListener('hashchange', rota);
+rota();

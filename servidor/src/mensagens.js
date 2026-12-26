@@ -6,6 +6,7 @@ import { leitor } from './publicacao.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { textoDaTransacao, precisaRevisao, separarAgenda, PREFIXO, MAX_CARACTERES, AGENDA_MAX_BLOCOS } from '../../comum/mensagem.js';
 import { tratarApelido } from './apelidos.js';
+import './queimas.js';
 
 const WEI = 10n ** 18n;
 export const PRECO = BigInt(Math.round(Number(process.env.PRECO_MENSAGEM || 10_000))) * WEI;
@@ -31,10 +32,11 @@ CREATE INDEX IF NOT EXISTS mensagens_bloco ON mensagens (bloco);
 if (!db.prepare('PRAGMA table_info(mensagens)').all().some((c) => c.name === 'pedido')) db.exec('ALTER TABLE mensagens ADD COLUMN pedido INTEGER');
 
 // candidatos: pagamentos que queimaram tudo, sem recebedor, e ainda não foram processados
-// (apelidos usam o mesmo tipo de pagamento, com outro código: ver apelidos.js)
+// (apelidos usam o mesmo tipo de pagamento, com outro código: ver apelidos.js; as queimas da Fazenda e
+// da Cápsula têm o código registrado antes: ver queimas.js)
 const qCandidatos = db.prepare(`SELECT p.* FROM pagamentos p LEFT JOIN mensagens m ON m.tx = p.tx AND m.log = p.log
   LEFT JOIN apelidos a ON a.tx = p.tx AND a.log = p.log
-  WHERE m.tx IS NULL AND a.tx IS NULL AND p.recebedor = ? AND p.para_mineradores = '0' AND p.queimado = p.valor ORDER BY p.bloco, p.log LIMIT 20`);
+  WHERE m.tx IS NULL AND a.tx IS NULL AND p.ref NOT IN (SELECT ref FROM refs_internas) AND p.recebedor = ? AND p.para_mineradores = '0' AND p.queimado = p.valor ORDER BY p.bloco, p.log LIMIT 20`);
 const qOcupado = db.prepare('SELECT 1 FROM mensagens WHERE bloco = ? AND texto IS NOT NULL');
 const qOcupados = db.prepare('SELECT bloco FROM mensagens WHERE texto IS NOT NULL AND bloco > ? ORDER BY bloco LIMIT 2000');
 

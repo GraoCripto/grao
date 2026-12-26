@@ -63,7 +63,10 @@ export function ligarComunidade({ dias }) { diasDe = dias; }
 const qConta = db.prepare('SELECT conta, blocos, primeiro_bloco FROM contas WHERE conta = ? AND blocos > 0');
 const qPeloDestino = db.prepare('SELECT conta, blocos, primeiro_bloco FROM contas WHERE destino = ? AND blocos > 0 ORDER BY blocos DESC LIMIT 1');
 /** A linha de mineração da carteira: ela mesma, ou a identidade que manda o GRAO para ela. */
-const mineradora = (conta) => qConta.get(conta) || qPeloDestino.get(conta) || null;
+export const mineradora = (conta) => qConta.get(conta) || qPeloDestino.get(conta) || null;
+
+/** Dias diferentes em que a carteira minerou (a mesma conta do ranking). */
+export const diasMinerados = (conta) => { const m = mineradora(conta); return m ? diasDe(m.conta) : 0; };
 
 function autor(conta, nomes) {
   const m = mineradora(conta);

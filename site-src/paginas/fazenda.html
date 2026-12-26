@@ -1,0 +1,53 @@
+titulo: Fazenda do Grão — GRAO
+descricao: Plante café, cruze sementes, descubra cafés novos e ajude a construir a vila. Um jogo tranquilo, ligado à mineração de GRAO.
+scripts: pagina-fazenda
+---
+<span class="sobretitulo">Jogo</span>
+<h1>Fazenda do Grão</h1>
+<p class="lead">Plante, regue e volte mais tarde para colher. Cruze dois cafés e descubra um que ninguém tem: o nome dele é você quem dá.</p>
+
+<div class="fz-dupla">
+  <div class="fz-esq">
+    <div class="fz-moldura"><canvas id="fz-cena" tabindex="0" role="application" aria-label="Mapa da fazenda. Use as setas para andar e Enter para tocar."></canvas><span class="fz-selo" id="fz-estacao"></span>
+      <div class="fz-zoom" role="group" aria-label="Ver o mapa"><button type="button" id="fz-mais" aria-label="Aproximar">+</button><button type="button" id="fz-menos" aria-label="Afastar">−</button><button type="button" id="fz-ver" aria-label="Ver a fazenda toda ou a sede">⤢</button><button type="button" id="fz-ver-vila" aria-label="Ver a vila" title="Ver a vila"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M1 12l6-6 6 6v8H1zM14.500 20v-8.600L10.400 7.300 15 3l8 7.500V20z"/></svg></button></div></div>
+    <div class="fz-tudo oculto" id="fz-tudo"><button type="button" class="botao" id="fz-tudo-colher"></button><button type="button" class="botao secundario" id="fz-tudo-regar"></button><button type="button" class="botao secundario" id="fz-tudo-plantar"></button></div>
+    <div class="fz-barra-acao">
+      <div class="segmentos oculto" id="fz-modos" role="group" aria-label="O que fazer ao tocar no mapa"><button type="button" data-modo="cuidar" aria-pressed="true">Cuidar</button><button type="button" data-modo="adubo" aria-pressed="false">Adubar</button><button type="button" data-modo="arar" aria-pressed="false">Novo lote</button><button type="button" data-modo="mover" aria-pressed="false">Mover</button><button type="button" data-modo="guardar" aria-pressed="false">Guardar</button></div>
+      <p class="g-status" id="fz-recado" role="status"></p>
+    </div>
+    <div class="fz-numeros oculto" id="fz-numeros"><div><b id="fz-n-sacas">0</b><span>sacas</span></div><div><b id="fz-n-adubo">0</b><span>adubos</span></div><div><b id="fz-n-nivel">1</b><span>nível</span></div><div><b id="fz-n-descobertas">0</b><span>descobertas</span></div><div><b id="fz-n-grao">0</b><span>GRAO</span></div><p class="suave" id="fz-mina"></p></div>
+  </div>
+  <div class="cartao fz-painel" id="fz-painel"><p class="suave">Carregando…</p></div>
+</div>
+
+<div class="cartao fz-novidades oculto" id="fz-avisos-caixa"><h2>Novidades</h2><ul id="fz-avisos"></ul></div>
+
+<section class="fz-secao">
+  <h2>A vila</h2>
+  <div class="cartao fz-vila"><span id="fz-vila"></span>
+    <div><h3 id="fz-vila-titulo"></h3><div class="fz-trilho"><div id="fz-barra"></div></div><p id="fz-vila-txt"></p></div><button type="button" class="botao secundario" id="fz-vila-mapa">Ver no mapa</button></div>
+</section>
+
+<section class="fz-secao">
+  <h2>Cafés descobertos</h2>
+  <p class="suave" id="fz-cat-n"></p>
+  <div class="fz-catalogo" id="fz-catalogo"></div>
+  <button type="button" class="botao secundario oculto" id="fz-cat-mais">Mostrar todos</button>
+</section>
+
+<details class="cartao co-regras">
+  <summary>Como funciona</summary>
+  <ul>
+    <li><strong>Plantar:</strong> um café leva de 6 a 17 horas. Regado, cresce em dobro por 3 horas. O Arábica é grátis e nunca acaba.</li>
+    <li><strong>Sementes especiais:</strong> cada colheita devolve duas sementes do mesmo café. Os mais raros demoram mais e rendem mais sacas.</li>
+    <li><strong>Terra sem limite:</strong> faça quantos lotes quiser e aumente o terreno. Cada um custa um pouco mais que o anterior. Lotes, árvores e enfeites mudam de lugar quando você quiser.</li>
+    <li><strong>Áreas novas:</strong> a mata em volta da fazenda são três áreas que você abre com sacas. No morro, os cafés raros rendem mais; na beira do rio, a rega dura mais; no pomar, bichos e frutas rendem o dobro.</li>
+    <li><strong>Casa:</strong> tem cinco tamanhos, e você escolhe a cor da parede, do telhado e da porta.</li>
+    <li><strong>Terreiro:</strong> a partir do nível 3. As sacas postas para secar voltam em 4 horas com metade a mais.</li>
+    <li><strong>Adubo:</strong> adianta uma planta em 2 horas. Você ganha 1 a cada 30 blocos em que minerou. O jogo não liga a mineração: quem liga é você, na página Minerar.</li>
+    <li><strong>A vila:</strong> fica do outro lado do rio e é a mesma para todos. As sacas colhidas por todos somam para a obra da semana, de segunda a domingo. Bateu a meta, todos que colheram ganham 3 adubos.</li>
+    <li><strong>A árvore da mineração</strong> cresce com os dias em que você minerou.</li>
+    <li><strong>GRAO:</strong> o que você põe na fazenda é queimado (destruído) e só serve no jogo. As sacas também: não viram GRAO nem dinheiro. É só diversão.</li>
+    <li><strong>Público:</strong> qualquer pessoa pode ver a sua fazenda, o seu apelido ou endereço e os cafés que você descobriu.</li>
+  </ul>
+</details>

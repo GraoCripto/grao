@@ -1,0 +1,42 @@
+titulo: Time capsule — GRAO
+descricao: Write a letter that only opens on the date you choose. It is locked in your browser: before the day, nobody can read it.
+scripts: pagina-capsula
+---
+<div id="cp-escrever">
+  <span class="sobretitulo">Letters to the future</span>
+  <h1>Time capsule</h1>
+  <p class="lead">Write today, choose the day and seal it. You get a card with a link and a QR code to hand to the person who will open it.</p>
+  <div class="cp-dupla">
+    <form class="cp-papel cp-form" id="cp-form">
+      <div class="cp-campos">
+        <label for="cp-para">To<input type="text" id="cp-para" maxlength="60" autocomplete="off" placeholder="Who will open it"></label>
+        <label for="cp-de">From (optional)<input type="text" id="cp-de" maxlength="60" autocomplete="off" placeholder="Your name"></label>
+      </div>
+      <label for="cp-texto">Letter<textarea id="cp-texto" rows="9" placeholder="What do you want to tell this person in the future?"></textarea></label>
+      <p class="cp-nota" id="cp-sobra"></p>
+      <label for="cp-data">Opens on<input type="date" id="cp-data" required></label>
+      <p class="cp-nota">From tomorrow up to 5 years. It opens at midnight, Brasília time.</p>
+      <fieldset class="cp-cores"><legend>Seal colour</legend><label class="cp-cor vermelho"><input type="radio" name="cp-cor" value="vermelho" checked><span>Red</span></label><label class="cp-cor azul"><input type="radio" name="cp-cor" value="azul"><span>Blue</span></label><label class="cp-cor verde"><input type="radio" name="cp-cor" value="verde"><span>Green</span></label><label class="cp-cor dourado"><input type="radio" name="cp-cor" value="dourado"><span>Gold</span></label></fieldset>
+      <button class="botao largo" type="submit" id="cp-lacrar" disabled></button>
+      <p class="g-status" id="cp-status" role="status"></p>
+    </form>
+    <div>
+      <div id="cp-previa"></div>
+      <p class="cp-previa-para" id="cp-previa-para"></p>
+      <div class="cartao oculto" id="cp-guardados"><h2>Cards stored in this browser</h2><ul class="fz-vizinhos" id="cp-lista"></ul><p class="suave">Anyone using this browser can see these cards.</p></div>
+    </div>
+  </div>
+  <div class="cartao cp-regras">
+    <h2>Read this before writing</h2>
+    <ul>
+      <li><strong>Who can read it:</strong> before the date, nobody. The letter is encrypted in your browser and the key exists only on the card. We store the letter without the key; whoever has the card only gets the letter on the day.</li>
+      <li><strong>The card is the only key.</strong> If every card is lost, so is the letter, and not even we can open it. Give one away, keep another.</li>
+      <li><strong>Anyone with the link</strong> sees the envelope with the names and, after the date, reads the letter.</li>
+      <li><strong>A sealed letter cannot be changed</strong> or deleted, and the date cannot be moved.</li>
+      <li><strong>We do not send email reminders.</strong> The "Add to calendar" button creates a reminder for the day.</li>
+      <li><strong>It depends on this site existing on that date.</strong> Grão is an experimental project and we cannot guarantee that for years. Do not keep a will, a password or anything you cannot afford to lose here.</li>
+      <li><strong>Price:</strong> 5,000 GRAO plus 1,000 per year of waiting (a started year counts). The GRAO is burned.</li>
+    </ul>
+  </div>
+</div>
+<div id="cp-cartao" class="oculto" aria-live="polite"></div>

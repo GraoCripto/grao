@@ -7,17 +7,22 @@
 //  - envio: a pessoa assina no navegador uma autorização "permit" (padrão EIP-2612) que deixa esta
 //    chave mover exatamente aquele valor, por poucos minutos, e um pedido "enviar X para Y". O
 //    servidor confere as duas, manda o permit e o transferFrom, e guarda o pedido assinado.
+//  - queima (Fazenda e Cápsula): a pessoa assina no navegador a própria transação de queima, e esta chave
+//    só manda para ela o pouquinho de ETH que falta para a taxa. O GRAO sai direto da carteira dela para
+//    ser destruído: nunca passa por aqui.
 // Se a chave vazar, o estrago máximo é o ETH que estiver nela (e envios assinados nos poucos
 // minutos em que valem).
 //
 // Limites contra abuso: por conta por dia (envios e saques), por IP por dia, e um teto de gasto por
 // dia (em reais, convertido pelo preço do ETH; sem preço, um valor fixo).
-import { createWalletClient, http, parseAbi, isAddress, verifyTypedData, verifyMessage, parseSignature, defineChain, nonceManager, formatUnits } from 'viem';
+import { createWalletClient, http, parseAbi, isAddress, verifyTypedData, verifyMessage, parseSignature, defineChain, nonceManager, formatUnits, parseTransaction, recoverTransactionAddress, keccak256 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { config } from './config.js';
 import { db, lerEstado, gravarEstado } from './db.js';
 import { prova, leitor, ultimaEpoca } from './publicacao.js';
 import { mercado } from './mercado.js';
+import { refConhecida } from './queimas.js';
+import { dadosDaQueima } from '../../comum/fazenda.js';
 
 const env = process.env;
 const cfg = {
@@ -26,6 +31,8 @@ const cfg = {
   operacoesDia: Number(env.TAXAS_OPERACOES_DIA || 500),
   enviosContaDia: Number(env.TAXAS_ENVIOS_CONTA_DIA || 5),
   saquesContaDia: Number(env.TAXAS_SAQUES_CONTA_DIA || 6),
+  queimasContaDia: Number(env.TAXAS_QUEIMAS_CONTA_DIA || 10),
+  queimaMaxWei: BigInt(Math.floor(Number(env.TAXAS_QUEIMA_MAX_ETH || 0.00002) * 1e18)), // o máximo de ETH mandado para uma queima
   ipDia: Number(env.TAXAS_IP_DIA || 30),
   ethBrlReserva: Number(env.TAXAS_ETH_BRL || 18000), // usado se o preço do ETH não estiver disponível
   avisoEth: Number(env.TAXAS_AVISO_ETH || 0.0005),
@@ -101,8 +108,9 @@ async function tetoDiaWei() {
 
 async function conferirLimites(tipo, quem, ip, custoPrevisto) {
   const dia = hojeBrt();
-  const porConta = tipo === 'saque' ? cfg.saquesContaDia : tipo === 'saque-auto' ? cfg.autoContaDia : cfg.enviosContaDia;
+  const porConta = tipo === 'saque' ? cfg.saquesContaDia : tipo === 'saque-auto' ? cfg.autoContaDia : tipo === 'queima' ? cfg.queimasContaDia : cfg.enviosContaDia;
   if (qContaDia.get(dia, quem, tipo).n >= porConta) {
+    if (tipo === 'queima') throw new Recusa(`limite de ${porConta} pagamentos sem taxa por dia para esta carteira; amanhã libera de novo`, 429);
     throw new Recusa(tipo !== 'envio'
       ? `limite de ${porConta} saques sem taxa por dia para esta conta; amanhã libera de novo`
       : `limite de ${porConta} envios sem taxa por dia para esta carteira; amanhã libera de novo`, 429);
@@ -273,6 +281,87 @@ export async function enviarSemTaxa({ de, para, valor, prazo, permit, assinatura
     console.log(`taxa: envio sem taxa ${formatUnits(v, 18)} GRAO de ${d} para ${pa} ${hEnvio}`);
     acompanhar(hEnvio);
     return { tx: hEnvio, txAutorizacao: hPermit };
+  });
+}
+
+// ---------------------------------------------------------- queima sem taxa (Fazenda e Cápsula)
+const ORACULO_L1 = '0x420000000000000000000000000000000000000F'; // na Base, a taxa tem uma parte da rede principal
+async function taxaL1(bruta) {
+  if (![8453, 84532].includes(config.chainId)) return 0n;
+  return leitor.readContract({ address: ORACULO_L1, abi: parseAbi(['function getL1Fee(bytes) view returns (uint256)']), functionName: 'getL1Fee', args: [bruta] });
+}
+function valorDaQueima(ref, valor) {
+  if (!/^0x[0-9a-f]{64}$/.test(ref || '') || !refConhecida(ref)) throw new Recusa('pedido de pagamento desconhecido', 404);
+  if (!/^[1-9]\d{0,8}$/.test(String(valor))) throw new Recusa('valor inválido');
+  return BigInt(valor) * 10n ** 18n;
+}
+const precoDoGas = async () => { const f = await leitor.estimateFeesPerGas(); return { maxFeePerGas: f.maxFeePerGas * 2n, maxPriorityFeePerGas: f.maxPriorityFeePerGas }; };
+
+/** O que a página precisa para montar e assinar a queima de `valor` GRAO inteiros para `ref`. */
+export async function prepararQueima({ conta: quem, ref, valor }) {
+  if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
+  if (!isAddress(quem || '', { strict: false })) throw new Recusa('endereço inválido');
+  const v = valorDaQueima(ref, valor), q = quem.toLowerCase();
+  if (await leitor.readContract({ ...c, functionName: 'balanceOf', args: [q] }) < v) throw new Recusa('saldo de GRAO insuficiente nessa carteira');
+  const [nonce, gas, preco] = await Promise.all([
+    leitor.getTransactionCount({ address: q, blockTag: 'pending' }),
+    leitor.estimateGas({ account: q, to: config.contrato, data: dadosDaQueima(ref, v) }),
+    precoDoGas(),
+  ]);
+  return { chainId: config.chainId, contrato: config.contrato, nonce, gas: ((gas * 13n) / 10n).toString(), maxFeePerGas: preco.maxFeePerGas.toString(), maxPriorityFeePerGas: preco.maxPriorityFeePerGas.toString() };
+}
+
+/**
+ * Recebe a queima já assinada pela dona do GRAO, confere tudo, manda o ETH que falta e põe a transação
+ * dela na rede. Só passa uma queima de 100% para um pedido criado por este servidor: nada mais.
+ */
+export async function mandarQueima({ bruta, ref, valor }, ip) {
+  if (!taxasAtivo) throw new Recusa('a taxa grátis não está ligada neste servidor', 503);
+  const v = valorDaQueima(ref, valor);
+  if (!/^0x02[0-9a-f]{100,1200}$/.test(bruta || '')) throw new Recusa('transação inválida');
+  let tx, de;
+  try { tx = parseTransaction(bruta); de = (await recoverTransactionAddress({ serializedTransaction: bruta })).toLowerCase(); } catch { throw new Recusa('transação inválida'); }
+  if (tx.chainId !== config.chainId || tx.to?.toLowerCase() !== config.contrato.toLowerCase() || (tx.value ?? 0n) !== 0n || tx.accessList?.length || tx.data !== dadosDaQueima(ref, v)) throw new Recusa('essa transação não é a queima combinada', 403);
+  if (de === conta.address.toLowerCase()) throw new Recusa('transação inválida');
+  return naFila(async () => {
+    const [saldo, nonce, preco, eth, l1] = await Promise.all([
+      leitor.readContract({ ...c, functionName: 'balanceOf', args: [de] }),
+      leitor.getTransactionCount({ address: de, blockTag: 'pending' }),
+      precoDoGas(), leitor.getBalance({ address: de }), taxaL1(bruta),
+    ]);
+    if (saldo < v) throw new Recusa('saldo de GRAO insuficiente nessa carteira');
+    if ((tx.nonce ?? 0) !== nonce) throw new Recusa('esse pagamento já foi enviado ou ficou velho; tente de novo', 409);
+    // o preço assinado tem que servir para agora, sem exagero (senão sobraria ETH demais na carteira)
+    if (tx.maxFeePerGas < preco.maxFeePerGas / 2n || tx.maxFeePerGas > preco.maxFeePerGas * 2n) throw new Recusa('a taxa da rede mudou; tente de novo', 409);
+    const gas = await leitor.estimateGas({ account: de, to: tx.to, data: tx.data }); // simula: se fosse falhar, para aqui
+    if (tx.gas < gas || tx.gas > gas * 2n) throw new Recusa('a taxa da rede mudou; tente de novo', 409);
+    const falta = tx.gas * tx.maxFeePerGas + l1 * 2n - eth;
+    if (falta > 0n) {
+      if (falta > cfg.queimaMaxWei) throw new Recusa('a taxa da rede está alta demais agora; tente mais tarde', 503);
+      const gasEth = await leitor.estimateGas({ account: conta.address, to: de, value: falta });
+      if (gasEth > 60_000n) throw new Recusa('essa carteira não pode usar a taxa grátis; pague pela sua própria carteira');
+      const previsto = falta + await custoPrevisto(gasEth);
+      await conferirLimites('queima', de, ip, previsto);
+      const h = await escritor.sendTransaction({ to: de, value: falta, gas: (gasEth * 12n) / 10n });
+      inserir.run(hojeBrt(), 'queima', de, null, v.toString(), ip || null, h.toLowerCase(), previsto.toString(), 'enviada', JSON.stringify({ ref, queima: keccak256(bruta) }), Math.floor(Date.now() / 1000));
+      const r = await leitor.waitForTransactionReceipt({ hash: h, timeout: 60_000, pollingInterval: 1000 });
+      atualizar.run((falta + r.gasUsed * r.effectiveGasPrice).toString(), r.status === 'success' ? 'ok' : 'falhou', h.toLowerCase());
+      leitor.getBalance({ address: conta.address }).then((s) => avisarSaldo(s)).catch(() => {});
+      if (r.status !== 'success') throw new Recusa('a rede recusou; nada foi queimado, tente de novo', 502);
+    }
+    // a rede pode levar um instante para enxergar o ETH que acabou de chegar
+    const hash = keccak256(bruta);
+    for (let i = 0; ; i++) {
+      try { await leitor.sendRawTransaction({ serializedTransaction: bruta }); break; } catch (e) {
+        if (/already known|already imported/i.test(e.details || e.message)) break;
+        if (i >= 5) throw e;
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+    }
+    console.log(`taxa: queima sem taxa de ${formatUnits(v, 18)} GRAO por ${de} ${hash}`);
+    const r = await leitor.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1000 }).catch(() => null);
+    if (r && r.status !== 'success') throw new Recusa('a rede recusou; nada foi queimado, tente de novo', 502);
+    return { tx: hash, confirmada: Boolean(r) };
   });
 }
 
