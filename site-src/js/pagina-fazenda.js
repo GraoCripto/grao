@@ -2,7 +2,7 @@
 // Entre uma resposta e outra, a página só faz a conta do crescimento para desenhar.
 import { $, el, t, inteiro, curto } from './util.js';
 import { chamar, temSessao, mostrarEntrar, sair } from './entrada.js';
-import { queimar, motivo } from './queima.js';
+import { queimar, motivo, andamento, esquecer, avisoAndamento } from './queima.js';
 import { icone, obraAtual } from './fazenda-desenho.js';
 import { iconeDe } from './fazenda-sprites.js';
 import { criarMapa, TINTAS } from './fazenda-mapa.js';
@@ -189,19 +189,24 @@ async function visitar(conta) {
 }
 async function voltar() { V = null; await atualizar(); }
 
+let pagando = false;
 async function recarregar(grao) {
-  const antes = M.grao;
+  if (pagando) return;
+  pagando = true; desenhar();
   try {
-    const h = await queimar({ grao, ref: M.ref, dizer, pergunta: t(`Queimar ${inteiro(grao)} GRAO para usar na fazenda?\n\nSerá usado só no jogo: não dá para tirar de volta.`, `Burn ${inteiro(grao)} GRAO to use on the farm?\n\nIt is only for the game: it cannot be taken back.`) });
-    if (!h) return dizer('');
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 4000));
-      await atualizar().catch(() => {});
-      if (M && M.grao > antes) return dizer(t(`Pronto: ${inteiro(M.grao)} GRAO na fazenda.`, `Done: ${inteiro(M.grao)} GRAO on the farm.`));
-    }
-    dizer(t('A queima foi feita, mas o servidor ainda não leu. Ela aparece aqui sozinha.', 'The burn went through, but the server has not read it yet. It will show up here by itself.'));
+    const h = await queimar({ grao, ref: M.ref, antes: M.queimado, dizer: (x) => { dizer(x); desenhar(); }, pergunta: t(`Queimar ${inteiro(grao)} GRAO para usar na fazenda?\n\nSerá usado só no jogo: não dá para tirar de volta.`, `Burn ${inteiro(grao)} GRAO to use on the farm?\n\nIt is only for the game: it cannot be taken back.`) });
+    if (!h) dizer('');
   } catch (e) { dizer(motivo(e), true); }
+  pagando = false; if (M) desenhar(); // daqui em diante, `verPagamento` avisa quando entrar
 }
+/** O servidor já leu o pagamento que estava em andamento? */
+function verPagamento() {
+  const a = M && andamento(M.ref);
+  if (!a || !(M.queimado > a.antes)) return;
+  esquecer(M.ref);
+  dizer(t(`Pronto: ${inteiro(M.queimado - a.antes)} GRAO entraram na fazenda. Agora ela tem ${inteiro(M.grao)}.`, `Done: ${inteiro(M.queimado - a.antes)} GRAO added to the farm. It now has ${inteiro(M.grao)}.`));
+}
+setInterval(() => { if (!document.hidden && !ocupado && !V && M && andamento(M.ref)) atualizar().catch(() => {}); }, 4000);
 
 // ------------------------------------------------------------------ painel
 const linhaCafe = (id, extra) => el('span', { class: 'fz-cafe' }, html('span', {}, icone(id)), el('span', {}, el('strong', {}, nomeCafe(id)), el('small', { class: 'suave' }, extra)));
@@ -231,7 +236,7 @@ const ABAS = {
       el('h3', {}, t('Com GRAO', 'With GRAO')),
       el('div', { class: 'fz-recarga' }, el('strong', {}, t(`${inteiro(M.grao)} GRAO na fazenda`, `${inteiro(M.grao)} GRAO on the farm`)),
         el('p', { class: 'suave' }, t('Para pôr mais, você queima GRAO da carteira deste site (sem taxa) ou da MetaMask. Ele é destruído e vira crédito aqui, que não volta para a carteira.', 'To add more, you burn GRAO from this site\'s wallet (no fee) or from MetaMask. It is destroyed and becomes credit here, which cannot go back to the wallet.')),
-        el('div', { class: 'botoes' }, ...R.RECARGAS.map((n) => el('button', { type: 'button', class: 'botao secundario pequeno', 'data-recarga': String(n), onclick: () => recarregar(n) }, inteiro(n) + ' GRAO')))),
+        andamento(M.ref) ? avisoAndamento(M.ref, { aqui: pagando, liberar: desenhar }) : el('div', { class: 'botoes' }, ...R.RECARGAS.map((n) => el('button', { type: 'button', class: 'botao secundario pequeno', ...(pagando ? { disabled: '' } : {}), 'data-recarga': String(n), onclick: () => recarregar(n) }, inteiro(n) + ' GRAO')))),
       el('div', { class: 'fz-lista' }, compra('adubo', R.ADUBO_LOJA.preco, SACO, t(`${R.ADUBO_LOJA.qtd} adubos`, `${R.ADUBO_LOJA.qtd} fertilizers`)), ...['ipe', 'lago', 'trator'].map((id) => itemMapa(id))),
       el('h3', {}, t(`Só na estação: ${t(...ESTACAO[est.id])}`, `This season only: ${t(...ESTACAO[est.id])}`)),
       el('div', { class: 'fz-lista' }, compra('semente-estacao', R.PRECO_SEMENTE_ESTACAO, icone(est.semente), t('2 sementes da estação', '2 season seeds')), itemMapa(est.enfeite))];
@@ -325,6 +330,7 @@ function desenharCatalogo() {
 $('fz-cat-mais').onclick = () => { catTodos = true; desenharCatalogo(); };
 
 function desenhar() {
+  verPagamento();
   if (!G) return;
   desenharCena(); desenharTudo(); desenharVila(); desenharCatalogo();
   $('fz-estacao').textContent = t(`${t(...ESTACAO[G.estacao.id])}: acaba em ${tempo(G.estacao.acabaEm - G.agora)}`, `${t(...ESTACAO[G.estacao.id])}: ends in ${tempo(G.estacao.acabaEm - G.agora)}`);
@@ -355,7 +361,8 @@ async function atualizar() {
 }
 /** Primeira carga: se falhar, a pessoa pode tentar de novo sem recarregar a página. */
 async function comecar() {
-  try { await atualizar(); dizer(''); } catch (e) {
+  dizer(''); // antes: a carga pode trazer a notícia de um pagamento que entrou
+  try { await atualizar(); } catch (e) {
     $('fz-painel').replaceChildren(el('p', {}, t('Não consegui abrir a fazenda agora.', 'Could not open the farm right now.')), el('button', { type: 'button', class: 'botao', id: 'fz-denovo', onclick: comecar }, t('Tentar de novo', 'Try again')));
     dizer(e.message, true);
   }

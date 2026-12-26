@@ -56,7 +56,7 @@ export const API = window.GRAO_API || '';
 export async function pedir(caminho, corpo) {
   const r = await fetch(API + caminho, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(erroTxt(j.erro || `erro ${r.status}`));
+  if (!r.ok) throw Object.assign(new Error(erroTxt(j.erro || `erro ${r.status}`)), { status: r.status });
   return j;
 }
 

@@ -1070,3 +1070,5 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .pg-opcao input { min-height: 44px; width: 100%; }
 .pg-janela button.botao { font-family: inherit; font-size: 1rem; }
 #pg-cancelar { margin-top: 14px; }
+.pg-aviso { display: grid; gap: 6px; justify-items: start; border: 2px solid var(--verde, #0b8457); border-radius: 12px; padding: 14px; background: var(--cartao); margin: 10px 0; }
+.pg-aviso p { margin: 0; font-size: .92rem; }

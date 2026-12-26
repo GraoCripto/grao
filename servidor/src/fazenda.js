@@ -155,14 +155,14 @@ export function ver(conta) {
 }
 
 function minhaVisao(f, t) {
-  const s = R.semanaDe(t), ref = R.refDaFazenda(f.conta), { sacas, adubo, sementes, avisos } = f.e;
+  const s = R.semanaDe(t), ref = R.refDaFazenda(f.conta), queimado = queimadoPara(ref).grao, { sacas, adubo, sementes, avisos } = f.e;
   const nomes = mapaDeApelidos();
   return {
     conta: f.conta, nome: nomes[f.conta] || null, criador: Boolean(config.criador) && f.conta === config.criador,
     sacas, adubo, sementes, guardados: f.e.guardados || {}, nivel: R.nivelDe(f.colheitas), colheitas: f.colheitas, descobertas: f.descobertas,
     avisos: avisos.map((a) => (a.de ? { ...a, nome: nomes[a.de] || null } : a)),
     ...mapaPublico(f.e, t), dias: diasMinerados(f.conta),
-    grao: queimadoPara(ref).grao - f.gasto, ref,
+    grao: queimado - f.gasto, queimado, ref,
     semana: q.minhas.get(s, f.conta)?.sacas || 0,
     faltaBlocos: R.BLOCOS_POR_ADUBO - Math.max(0, blocosDe(f.conta) - f.e.blocos),
     ajudasHoje: q.doDia.get(R.diaDe(t), 'ajuda', f.conta).n, presentesHoje: q.doDia.get(R.diaDe(t), 'presente', f.conta).n,

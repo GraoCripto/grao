@@ -3,7 +3,7 @@
 import qrcode from 'qrcode-generator';
 import { $, el, t, EN, LOCALE, inteiro } from './util.js';
 import { chamar } from './entrada.js';
-import { queimar, motivo } from './queima.js';
+import { queimar, motivo, andamento, esquecer, avisoAndamento } from './queima.js';
 import { envelope } from './fazenda-desenho.js';
 import * as K from '../../comum/capsula.js';
 
@@ -91,22 +91,27 @@ async function mostrarCartao(c) {
     const status = el('p', { class: 'g-status', id: 'cp-pagar-status', role: 'status' });
     const conta = (txt, ruim = false) => { status.textContent = txt; status.className = 'g-status' + (ruim ? ' ruim' : ''); };
     const devido = v.preco - v.pago;
+    let pagando = false;
     const b = el('button', { type: 'button', class: 'botao botao-grande', id: 'cp-pagar', onclick: async () => {
-      b.disabled = true;
-      try {
-        const h = await queimar({ grao: devido, ref: v.ref, dizer: conta, pergunta: t(`Queimar ${inteiro(devido)} GRAO para lacrar esta carta até ${dataTxt(v.abreEm)}?`, `Burn ${inteiro(devido)} GRAO to seal this letter until ${dataTxt(v.abreEm)}?`) });
-        if (!h) conta('');
-        for (let i = 0; h && i < 40; i++) {
-          await new Promise((r) => setTimeout(r, 4000));
-          if (atual !== c.id) return;
-          const n = await chamar('/api/capsula/' + c.id).catch(() => null);
-          if (n && n.situacao !== 'esperando-pagamento') return void mostrarCartao(c);
-        }
-        if (h) conta(t('A queima foi feita, mas o servidor ainda não leu. Volte a esta página em alguns minutos.', 'The burn went through, but the server has not read it yet. Come back to this page in a few minutes.'));
-      } catch (e) { conta(motivo(e), true); }
-      b.disabled = false;
+      if (pagando) return;
+      pagando = true; b.disabled = true;
+      try { if (!await queimar({ grao: devido, ref: v.ref, antes: v.pago, dizer: (x) => { conta(x); acompanhar(); }, pergunta: t(`Queimar ${inteiro(devido)} GRAO para lacrar esta carta até ${dataTxt(v.abreEm)}?`, `Burn ${inteiro(devido)} GRAO to seal this letter until ${dataTxt(v.abreEm)}?`) })) conta(''); } catch (e) { conta(motivo(e), true); }
+      pagando = false; b.disabled = false; acompanhar();
     } }, t(`Pagar ${inteiro(devido)} GRAO e lacrar`, `Pay ${inteiro(devido)} GRAO and seal`));
-    caixa.replaceChildren(env, titulo, el('p', { class: 'lead' }, t(`Falta pagar para lacrar. Ela abre em ${dataTxt(v.abreEm)}.`, `Payment is needed to seal it. It opens on ${dataTxt(v.abreEm)}.`)), b, status,
+    // com um pagamento em andamento, o aviso fica no lugar do botão (mesmo depois de recarregar a página)
+    const lugar = el('div', {}, b);
+    function acompanhar() { lugar.replaceChildren(andamento(v.ref) ? avisoAndamento(v.ref, { aqui: pagando, liberar: () => { conta(''); acompanhar(); } }) : b); }
+    const espiar = async () => {
+      if (atual !== c.id || !lugar.isConnected) return;
+      if (andamento(v.ref)) {
+        const n = await chamar('/api/capsula/' + c.id).catch(() => null);
+        if (atual !== c.id || !lugar.isConnected) return;
+        if (n && (n.situacao !== 'esperando-pagamento' || n.pago > andamento(v.ref)?.antes)) { esquecer(v.ref); return void mostrarCartao(c); }
+      }
+      setTimeout(espiar, 4000);
+    };
+    setTimeout(espiar, 1000); acompanhar();
+    caixa.replaceChildren(env, titulo, el('p', { class: 'lead' }, t(`Falta pagar para lacrar. Ela abre em ${dataTxt(v.abreEm)}.`, `Payment is needed to seal it. It opens on ${dataTxt(v.abreEm)}.`)), lugar, status,
       el('p', { class: 'suave' }, t('O GRAO é queimado (destruído). Dá para pagar com a carteira deste site, sem taxa, ou com a MetaMask. Sem pagamento, a carta é apagada em 7 dias.', 'The GRAO is burned (destroyed). You can pay with this site\'s wallet, with no fee, or with MetaMask. Without payment, the letter is deleted in 7 days.')), el('a', { href: '#' }, t('Voltar', 'Back')));
     return;
   }

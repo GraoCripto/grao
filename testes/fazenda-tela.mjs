@@ -22,7 +22,7 @@ async function navegador({ metamask, local, largura = 1280, escuro = false, move
       if (/^eth_(requestA|a)ccounts$/.test(method)) return [conta];
       if (method === 'eth_chainId') return '0x7a69';
       if (method === 'personal_sign') return window.__assinar(params[0]);
-      if (method === 'eth_sendTransaction') { if (window.__negar) throw Object.assign(new Error('User rejected'), { code: 4001 }); return window.__tx(params[0]); }
+      if (method === 'eth_sendTransaction') { if (window.__demora) await new Promise((r) => { window.__soltar = r; }); if (window.__negar) throw Object.assign(new Error('User rejected'), { code: 4001 }); return window.__tx(params[0]); }
       const r = await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) }).then((x) => x.json());
       if (r.error) throw new Error(r.error.message); return r.result;
     } }; }, { conta: metamask.address, rpc: RPC });
@@ -101,7 +101,21 @@ async function fazenda() {
   await p.click('[data-recarga="5000"]'); await p.click('#pg-metamask'); await espera(p, '#fz-recado', 'Cancelado');
   await p.click('[data-recarga="100000"]'); await p.click('#pg-metamask'); await espera(p, '#fz-recado', 'precisa de 100.000');
   caso('cancelar ou não ter saldo não cobra', true);
-  await p.evaluate(() => { window.__negar = false; }); await p.click('[data-recarga="5000"]'); await p.click('#pg-metamask'); await espera(p, '#fz-recado', 'Pronto: 5.000');
+  await p.evaluate(() => { window.__negar = false; }); // carteira aberta: os botões somem, e recarregar a página não deixa pagar outra vez às cegas
+  const aviso = '.pg-aviso', loja = async () => { await p.waitForSelector('[data-aba=loja]'); await p.click('[data-aba=loja]'); };
+  await p.evaluate(() => { window.__demora = true; }); await p.click('[data-recarga="5000"]'); await p.click('#pg-metamask'); await espera(p, aviso, '5.000 GRAO aberto na sua carteira');
+  caso('com a carteira aberta, não há botão para pagar outra vez', (await p.locator('[data-recarga]').count()) === 0 && (await p.locator('#pg-liberar').count()) === 0);
+  await p.evaluate(() => { window.__negar = true; window.__soltar(); }); await espera(p, '#fz-recado', 'Nada foi queimado');
+  caso('cancelou na carteira: os botões voltam', (await p.locator('[data-recarga]:enabled').count()) === 3 && (await p.locator(aviso).count()) === 0);
+  await p.evaluate(() => { window.__negar = false; }); await p.click('[data-recarga="5000"]'); await p.click('#pg-metamask'); await espera(p, aviso, 'aberto na sua carteira');
+  await p.reload(); await loja(); await p.waitForSelector(aviso);
+  caso('recarregou com a carteira aberta: o aviso continua, sem botão de pagar', (await p.locator('[data-recarga]').count()) === 0 && await p.isVisible('#pg-liberar'));
+  await p.click('#pg-liberar'); await p.waitForSelector('[data-recarga="5000"]:enabled');
+  // enviado e a página recarregada antes de o servidor ler
+  await p.click('[data-recarga="5000"]'); await p.click('#pg-metamask'); await espera(p, aviso, '5.000 GRAO em andamento.*não dá mais para cancelar');
+  caso('enviado: avisa que não dá para cancelar nem pagar de novo', (await p.locator('[data-recarga]').count()) === 0); await foto(p, 'pagar-andamento', false);
+  await p.reload(); await loja(); await espera(p, '#fz-recado', 'Pronto: 5.000 GRAO entraram na fazenda. Agora ela tem 5.000');
+  caso('recarregou depois de enviar: entra sozinho e os botões voltam', (await p.locator(aviso).count()) === 0 && (await p.locator('[data-recarga]:enabled').count()) === 3);
   caso('queimou 5.000 GRAO pela carteira e virou crédito', true);
   await p.click('[data-item=ipe]'); await toca(p, 9, 9); await espera(p, '#fz-recado', 'Ipê-amarelo: agora');
   caso('comprou o ipê e pôs no mapa', (await p.textContent('#fz-n-grao')) === '1.000' && (await p.getAttribute('[data-modo=cuidar]', 'aria-pressed')) === 'true');
@@ -160,7 +174,8 @@ async function capsula() {
   const pedidos = []; p.on('request', (r) => { if (r.url().includes('/api/')) pedidos.push(r.url() + (r.postData() || '')); });
   await p.click('#cp-lacrar'); await p.waitForSelector('#cp-pagar');
   const url = p.url(), chave = url.split('.').pop();
-  await p.click('#cp-pagar'); await p.click('#pg-metamask'); await p.waitForSelector('#cp-link');
+  await p.click('#cp-pagar'); await p.click('#pg-metamask'); await espera(p, '.pg-aviso', 'em andamento'); caso('na carta, o aviso toma o lugar do botão de pagar', !(await p.locator('#cp-pagar').count()));
+  await p.waitForSelector('#cp-link');
   caso('pagou pela carteira e a carta ficou lacrada', (await p.textContent('#cp-link')) === url && /Agora entregue o cartão/.test(await p.textContent('#cp-cartao')));
   caso('o servidor nunca recebeu a chave nem o texto', pedidos.length > 2 && !pedidos.some((x) => x.includes(chave) || /bicicleta|Ana/.test(x)));
   await foto(p, 'capsula-cartao');
@@ -196,7 +211,7 @@ async function semMetaMask() {
   caso('saldo pequeno: explica que falta sacar', await p.isDisabled('#pg-navegador') && await p.isDisabled('#pg-metamask') && /30\.000 GRAO.*Precisa de 100\.000/.test(await p.textContent('.pg-opcao')), await p.textContent('.pg-opcao'));
   await p.click('#pg-cancelar'); await p.click('[data-recarga="5000"]'); await p.waitForSelector('#pg-navegador');
   caso('a janelinha cabe no celular', await cabe(p)); await p.screenshot({ path: '/s/pagar-celular.png' });
-  await p.click('#pg-navegador'); await espera(p, '#fz-recado', 'Pronto: 5.000');
+  await p.click('#pg-navegador'); await espera(p, '#fz-recado', 'Pronto: 5.000 GRAO entraram');
   caso('pagou a fazenda sem MetaMask e sem ETH', true);
   // agora com senha na carteira, pagando uma carta
   await p.goto(SITE + '/carteira'); await p.click('[data-painel="cw-senha"]'); await p.fill('#cw-senha-nova', 'senha-de-teste'); await p.click('#cw-senha-botao'); await espera(p, '#cw-senha-status', 'Senha definida');
