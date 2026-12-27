@@ -18,7 +18,14 @@ const caso = (nome, cond, extra) => { assert.ok(cond, nome + (extra !== undefine
 const andar = (s) => { desloc += s; fs.writeFileSync(process.env.HORA_TESTE_ARQ, String(desloc)); };
 const agora = () => Math.floor(Date.now() / 1000) + desloc;
 const req = async (p, corpo, cod) => { const r = await fetch(API + p, { method: corpo ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(cod ? { authorization: 'Bearer ' + cod } : {}) }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) }); return { s: r.status, ...(await r.json()) }; };
-const entrar = async (x) => { const quando = Math.floor(Date.now() / 1000); return (await req('/api/comunidade/entrar', { conta: x.address, quando, assinatura: await x.signMessage({ message: mensagemEntrar(x.address, quando) }) })).codigo; };
+// o site recusa (409) dois pedidos de entrada da mesma carteira no mesmo segundo: espera o segundo virar
+const entrar = async (x) => {
+  for (let i = 0; ; i++) {
+    const quando = Math.floor(Date.now() / 1000), r = await req('/api/comunidade/entrar', { conta: x.address, quando, assinatura: await x.signMessage({ message: mensagemEntrar(x.address, quando) }) });
+    if (r.s !== 409 || i === 3) return r.codigo;
+    await new Promise((ok) => setTimeout(ok, 1050));
+  }
+};
 const f = (acao, corpo, cod) => req('/api/fazenda/' + acao, corpo, cod);
 const minha = (cod) => req('/api/fazenda/minha', null, cod);
 const queimar = (ref, grao, { paraMin = 0n, recebedor = '0x' + '0'.repeat(40) } = {}) => {
@@ -300,7 +307,8 @@ cv = await req('/api/capsula/' + k.id);
 caso('completou: lacrada, e nem com o link dá para ler', cv.situacao === 'lacrada' && !('corpo' in cv));
 caso('com o cartão dá para ver o envelope', (await K.abrir(chave, 'capa', cv.capa)).para === 'Ana');
 caso('sem a chave certa não abre', await K.abrir(K.novaChave(), 'capa', cv.capa).then(() => false, () => true));
-caso('no banco não há nada legível', !JSON.stringify(db.prepare('SELECT * FROM capsulas').all()).match(/Ana|Vó|Olá/) && db.prepare('SELECT quem FROM capsulas WHERE id = ?').get(k.id).quem === null);
+// com a aspa: três letras soltas aparecem por acaso no texto cifrado
+caso('no banco não há nada legível', !JSON.stringify(db.prepare('SELECT * FROM capsulas').all()).match(/Ana\\?"|Vó|Olá/) && db.prepare('SELECT quem FROM capsulas WHERE id = ?').get(k.id).quem === null);
 andar(cv.abreEm - agora() - 60);
 caso('um minuto antes, nada', !('corpo' in await req('/api/capsula/' + k.id)));
 andar(70);

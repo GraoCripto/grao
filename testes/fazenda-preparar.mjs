@@ -39,7 +39,7 @@ const s = R.semanaDe(t);
 for (const [i, k] of [[1, 0], [2, 0]]) db.prepare('INSERT INTO fazenda_metas (semana, meta, batida) VALUES (?, 60, 1)').run(s - i - k);
 db.prepare('INSERT INTO fazenda_semana (semana, conta, sacas) VALUES (?, ?, 36)').run(s, min(V));
 { // carteira do site que minerou 25 blocos hoje: duas cartas ganhas minerando
-  const M = privateKeyToAccount('0x' + '79'.repeat(32)), i0 = Number(process.env.INICIO), agoraMin = Math.floor((t - i0) / 60) - 27;
+  const M = privateKeyToAccount('0x' + '79'.repeat(32)), i0 = Number(process.env.INICIO), meiaNoite = Math.ceil((Math.floor((t - 10800) / 86400) * 86400 + 10800 - i0) / 60), agoraMin = Math.max(meiaNoite, Math.floor((t - i0) / 60) - 27); // sempre no dia de hoje, mesmo logo depois da meia-noite
   db.prepare('INSERT INTO contas (conta, total, blocos, primeiro_bloco, ultimo_bloco) VALUES (?, ?, 25, 4, 28)').run(min(M), '1000000000000000000000');
   for (let n = 4; n < 29; n++) { db.prepare('INSERT INTO blocos (numero, minuto, recompensa, peso_total, mineradores, fechado_em) VALUES (?, ?, 1, 1, 1, ?)').run(n, agoraMin + n - 4, i0 + (agoraMin + n - 4) * 60); db.prepare('INSERT INTO trab (bloco, cid, peso) VALUES (?, ?, 1)').run(n, idDe(min(M))); }
 }
