@@ -12,6 +12,7 @@ export const CORES = ['vermelho', 'azul', 'verde', 'dourado'];
 export const PAPEIS = ['classico', 'antigo', 'noite', 'flores'], LETRAS = ['simples', 'mao', 'maquina'];
 export const PRECO_BASE = 5000, PRECO_ANO = 1000;
 const ANO = 365.25 * 86400;
+export const BLOCOS_POR_CARTA = 10, CARTAS_MINERANDO_DIA = 3; // carta ganha minerando: vale na hora, sem esperar o registro
 
 export const refDaCarta = (id) => keccak256(toBytes('GRAO-CARTA:' + id));
 

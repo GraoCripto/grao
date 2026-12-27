@@ -5,9 +5,10 @@ scripts: pagina-capsula
 <div id="cp-escrever">
   <span class="sobretitulo">Cartas para o futuro</span>
   <h1>Cápsula do tempo</h1>
-  <p class="lead">Escreva hoje, escolha o dia e lacre. Você recebe um cartão com um link e um QR Code para entregar a quem vai abrir. <strong>Uma carta por dia é grátis.</strong></p>
+  <p class="lead">Escreva hoje, escolha o dia e lacre. Você recebe um cartão com um link e um QR Code para entregar a quem vai abrir. <strong>Uma carta por dia é grátis, e minerando você ganha mais.</strong></p>
   <div class="cp-ocasioes" role="group" aria-labelledby="cp-oc-t"><p id="cp-oc-t">Comece por uma ocasião (se quiser)</p><button type="button" class="cp-ocasiao" data-ocasiao="ano">Virada do ano</button><button type="button" class="cp-ocasiao" data-ocasiao="aniversario">Aniversário</button><button type="button" class="cp-ocasiao" data-ocasiao="filho">Para meu filho ou filha</button><button type="button" class="cp-ocasiao" data-ocasiao="paquera">Me declarar para alguém</button><button type="button" class="cp-ocasiao" data-ocasiao="amor">Para o meu amor</button><button type="button" class="cp-ocasiao" data-ocasiao="mim">Para mim, daqui a 1 ano</button></div>
   <div class="cp-dupla">
+    <div>
     <form class="cp-papel cp-form" id="cp-form">
       <div class="cp-resposta oculto" id="cp-resposta"><span id="cp-resposta-txt"></span> <button type="button" class="botao secundario pequeno" id="cp-sem-resposta">Não é resposta</button></div>
       <div class="cp-campos">
@@ -29,6 +30,8 @@ scripts: pagina-capsula
       <p class="cp-nota" id="cp-falta"></p>
       <p class="g-status" id="cp-status" role="status"></p>
     </form>
+    <div class="cartao cp-ganhar oculto" id="cp-ganhar" aria-live="polite"></div>
+    </div>
     <div>
       <div id="cp-previa"></div>
       <p class="cp-previa-para" id="cp-previa-para"></p>
@@ -44,7 +47,7 @@ scripts: pagina-capsula
       <li><strong>Não dá para mudar</strong> nem apagar uma carta lacrada, nem adiantar a data.</li>
       <li><strong>Não mandamos aviso por e-mail.</strong> O botão "Pôr na agenda" cria um lembrete para o dia.</li>
       <li><strong>Depende de este site existir na data.</strong> O Grão é um projeto experimental e não podemos garantir isso por anos. Não guarde aqui testamento, senha ou algo que não possa se perder.</li>
-      <li><strong>Preço:</strong> uma carta por dia é grátis em cada conexão de internet, para você testar. As outras custam 5.000 GRAO mais 1.000 por ano de espera (ano começado conta); para abrir hoje, 5.000. Quem recebe uma carta pode responder de graça, uma vez. O GRAO é queimado.</li>
+      <li><strong>Preço:</strong> uma carta por dia é grátis em cada conexão de internet, para você testar. Minerando, você ganha mais uma a cada 10 blocos do dia, até 3 por dia, na hora. As outras custam 5.000 GRAO mais 1.000 por ano de espera (ano começado conta); para abrir hoje, 5.000. Quem recebe uma carta pode responder de graça, uma vez. O GRAO é queimado.</li>
     </ul>
   </div>
 </div>

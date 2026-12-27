@@ -551,7 +551,7 @@ const servidor = http.createServer(async (req, res) => {
     }
     // Cápsula do tempo (capsula.js): cartas fechadas no navegador, entregues só depois da data
     if (capsula.ligada && (p === '/api/capsula' || p.startsWith('/api/capsula/'))) {
-      if (p === '/api/capsula') return responder(res, 200, req.method === 'POST' ? capsula.criar(await lerCorpo(req, 40 * 1024), ip) : capsula.resumo(ip));
+      if (p === '/api/capsula') return responder(res, 200, req.method === 'POST' ? capsula.criar(await lerCorpo(req, 40 * 1024), ip, comunidade.quemEh(req.headers.authorization)) : capsula.resumo(ip, comunidade.quemEh(req.headers.authorization)));
       if (req.method === 'GET' && (m = p.match(/^\/api\/capsula\/([0-9a-f]{32})$/))) return responder(res, 200, capsula.ver(m[1]));
       return responder(res, 404, { erro: 'rota desconhecida' });
     }

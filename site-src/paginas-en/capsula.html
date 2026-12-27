@@ -5,9 +5,10 @@ scripts: pagina-capsula
 <div id="cp-escrever">
   <span class="sobretitulo">Letters to the future</span>
   <h1>Time capsule</h1>
-  <p class="lead">Write today, choose the day and seal it. You get a card with a link and a QR code to hand to the person who will open it. <strong>One letter a day is free.</strong></p>
+  <p class="lead">Write today, choose the day and seal it. You get a card with a link and a QR code to hand to the person who will open it. <strong>One letter a day is free, and mining earns you more.</strong></p>
   <div class="cp-ocasioes" role="group" aria-labelledby="cp-oc-t"><p id="cp-oc-t">Start from an occasion (optional)</p><button type="button" class="cp-ocasiao" data-ocasiao="ano">New year</button><button type="button" class="cp-ocasiao" data-ocasiao="aniversario">Birthday</button><button type="button" class="cp-ocasiao" data-ocasiao="filho">For my child</button><button type="button" class="cp-ocasiao" data-ocasiao="paquera">Tell someone I like them</button><button type="button" class="cp-ocasiao" data-ocasiao="amor">For my love</button><button type="button" class="cp-ocasiao" data-ocasiao="mim">To myself, 1 year from now</button></div>
   <div class="cp-dupla">
+    <div>
     <form class="cp-papel cp-form" id="cp-form">
       <div class="cp-resposta oculto" id="cp-resposta"><span id="cp-resposta-txt"></span> <button type="button" class="botao secundario pequeno" id="cp-sem-resposta">Not a reply</button></div>
       <div class="cp-campos">
@@ -29,6 +30,8 @@ scripts: pagina-capsula
       <p class="cp-nota" id="cp-falta"></p>
       <p class="g-status" id="cp-status" role="status"></p>
     </form>
+    <div class="cartao cp-ganhar oculto" id="cp-ganhar" aria-live="polite"></div>
+    </div>
     <div>
       <div id="cp-previa"></div>
       <p class="cp-previa-para" id="cp-previa-para"></p>
@@ -44,7 +47,7 @@ scripts: pagina-capsula
       <li><strong>A sealed letter cannot be changed</strong> or deleted, and the date cannot be moved.</li>
       <li><strong>We do not send email reminders.</strong> The "Add to calendar" button creates a reminder for the day.</li>
       <li><strong>It depends on this site existing on that date.</strong> Grão is an experimental project and we cannot guarantee that for years. Do not keep a will, a password or anything you cannot afford to lose here.</li>
-      <li><strong>Price:</strong> one letter a day is free on each internet connection, so you can try it. The others cost 5,000 GRAO plus 1,000 per year of waiting (a started year counts); to open today, 5,000. Whoever receives a letter can reply for free, once. Letters open at midnight, Brasília time. The GRAO is burned.</li>
+      <li><strong>Price:</strong> one letter a day is free on each internet connection, so you can try it. Mining earns you one more for every 10 blocks of the day, up to 3 a day, right away. The others cost 5,000 GRAO plus 1,000 per year of waiting (a started year counts); to open today, 5,000. Whoever receives a letter can reply for free, once. Letters open at midnight, Brasília time. The GRAO is burned.</li>
     </ul>
   </div>
 </div>

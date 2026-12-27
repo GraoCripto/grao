@@ -1131,6 +1131,7 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 @keyframes cp-desdobra { from { transform: perspective(900px) rotateX(-70deg) scaleY(.4); opacity: 0; } }
 .cp-resposta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; background: #e3f5ec; color: #0b3d2a; border-radius: 8px; padding: 10px 14px; font-weight: 600; }
 #cp-quando.escolhida { color: #076644; font-weight: 600; font-size: 1rem; }
+.cp-ganhar { margin-top: 16px; border-color: var(--ouro); } .cp-ganhar p { margin: 6px 0 12px; } .cp-ganhar progress { display: block; width: 100%; height: 12px; margin: 10px 0; accent-color: var(--ouro); } .cp-ganhar form { margin: 0; }
 .cp-env-vivo { overflow: visible; }
 .cp-env-vivo g, .cp-env-vivo path { transform-box: view-box; }
 .ab-aba, .ab-aba-tras { transform-origin: 200px 14px; }

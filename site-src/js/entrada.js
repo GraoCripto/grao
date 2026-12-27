@@ -19,7 +19,7 @@ const ERROS_EN = [
   [/só quem descobriu/, 'Only the person who discovered it can name it.'], [/já tem nome/, 'This coffee already has a name.'], [/esse nome não pode/, 'That name is not allowed; pick another, 3 to 20 letters.'],
   [/já existe um café/, 'There is already a coffee with that name.'], [/maior tamanho/, 'The house is already at its largest size.'], [/à venda agora/, 'That is not on sale now.'],
   [/ajudou esse vizinho/, 'You already helped this neighbour today.'], [/ajudou bastante/, 'You helped enough for today; come back tomorrow.'], [/já estão molhadas/, 'Their plants are already wet or ready.'], [/5 presentes/, 'You already gave 5 gifts today; come back tomorrow.'],
-  [/data no futuro/, 'Choose a future date, up to 5 years ahead.'], [/cartas sem pagamento/, 'Too many unpaid letters; pay for those first or come back tomorrow.'], [/carta não encontrada/, 'Letter not found.'], [/inválida ou longa/, 'The letter is too long.'],
+  [/data de hoje até/, 'Choose a date from today up to 5 years ahead.'], [/carta grátis de hoje já foi/, 'Today\'s free letter was already used on this connection; you can pay with GRAO or come back tomorrow.'], [/não tem carta ganha/, 'You have no letter earned by mining right now; mine more blocks today or pay with GRAO.'], [/resposta grátis dessa carta/, 'The free reply to that letter is no longer available.'], [/entre com a carteira que minerou/, 'Sign in with the wallet that mined.'], [/cartas sem pagamento/, 'Too many unpaid letters; pay for those first or come back tomorrow.'], [/carta não encontrada/, 'Letter not found.'], [/inválida ou longa/, 'The letter is too long.'],
 ];
 export function traduzir(msg) {
   if (!EN) return msg;

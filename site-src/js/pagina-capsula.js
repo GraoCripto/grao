@@ -2,7 +2,7 @@
 // A chave fica depois do "#": o navegador não a manda para o servidor.
 import qrcode from 'qrcode-generator';
 import { $, el, t, EN, LOCALE, inteiro } from './util.js';
-import { chamar } from './entrada.js';
+import { chamar, temSessao, mostrarEntrar } from './entrada.js';
 import { queimar, motivo, andamento, esquecer, avisoAndamento } from './queima.js';
 import { envelope } from './fazenda-desenho.js';
 import * as K from '../../comum/capsula.js';
@@ -40,10 +40,37 @@ const sobra = () => K.TEXTO_BYTES_MAX - new TextEncoder().encode(F.texto.value).
 let resposta = null; // respondendo a uma carta: { id, para }; a primeira resposta é grátis
 let dataDaOcasiao = null;
 let gratis = false; // o servidor diz se esta conexão ainda tem a carta grátis de hoje
-async function verGratis() { gratis = await chamar('/api/capsula').then((r) => r.gratis === true, () => false); previa(); }
+let ganhas = null; // { blocos, usadas, tem }: cartas ganhas minerando hoje, para quem entrou com a carteira
+async function verGratis() {
+  const r = await chamar('/api/capsula').catch(() => ({}));
+  gratis = r.gratis === true; ganhas = r.minerando || null; previa(); desenharGanhar();
+}
+const usaGanha = () => !resposta && !gratis && ganhas?.tem > 0;
+/** Quadro abaixo da carta: depois da grátis do dia, dá para ganhar outra minerando, sem esperar o saque. */
+let entrando = false;
+function desenharGanhar() {
+  const c = $('cp-ganhar'), minerar = el('a', { class: 'botao secundario pequeno', href: (EN ? '/en' : '') + '/minerar' }, t('Ir minerar', 'Go mine'));
+  c.classList.toggle('oculto', gratis || Boolean(resposta));
+  if (entrando) return; // a pessoa está digitando a senha: não apaga
+  const N = K.BLOCOS_POR_CARTA, MAX = K.CARTAS_MINERANDO_DIA;
+  const regra = t(`A cada ${N} blocos que você minera no dia, ganha uma carta na hora (até ${MAX} por dia). O GRAO continua todo seu, e a sua carta fica guardada neste navegador enquanto você minera.`, `Every ${N} blocks you mine in a day earn you one letter right away (up to ${MAX} a day). You keep all your GRAO, and your letter stays saved in this browser while you mine.`);
+  if (!ganhas) {
+    const caixa = el('div', {});
+    c.replaceChildren(el('strong', {}, t('Quer mandar outra sem pagar? Minere.', 'Want to send another one without paying? Mine.')), el('p', {}, regra), el('div', { class: 'botoes' }, minerar,
+      el('button', { type: 'button', class: 'botao secundario pequeno', id: 'cp-ja-minerei', onclick: () => { entrando = true; mostrarEntrar(caixa, t('Entre com a carteira que minerou', 'Sign in with the wallet that mined'), async () => { entrando = false; await verGratis(); }); } }, t('Já minerei hoje', 'I already mined today'))), caixa);
+    return;
+  }
+  const feitas = Math.min(MAX, Math.floor(ganhas.blocos / N)), noTeto = ganhas.usadas >= MAX, falta = N - (ganhas.blocos % N);
+  const blocosTxt = t(`Você minerou ${inteiro(ganhas.blocos)} ${ganhas.blocos === 1 ? 'bloco' : 'blocos'} hoje.`, `You mined ${inteiro(ganhas.blocos)} ${ganhas.blocos === 1 ? 'block' : 'blocks'} today.`);
+  if (ganhas.tem) c.replaceChildren(el('strong', {}, t(`Você tem ${ganhas.tem} ${ganhas.tem === 1 ? 'carta ganha' : 'cartas ganhas'} minerando.`, `You have ${ganhas.tem} ${ganhas.tem === 1 ? 'letter' : 'letters'} earned by mining.`)), el('p', {}, blocosTxt + ' ' + t('Vale até a meia-noite de Brasília.', 'Valid until midnight, Brasília time.')));
+  else if (noTeto || feitas > ganhas.usadas) c.replaceChildren(el('strong', {}, t('As cartas ganhas minerando acabaram por hoje.', 'No more letters earned by mining for today.')), el('p', {}, t('Amanhã tem mais. Hoje ainda dá para pagar com GRAO.', 'There are more tomorrow. Today you can still pay with GRAO.')));
+  else c.replaceChildren(el('strong', {}, t(`${falta === 1 ? 'Falta 1 bloco' : `Faltam ${falta} blocos`} para ganhar outra carta.`, `${falta} more ${falta === 1 ? 'block' : 'blocks'} to earn another letter.`)), el('progress', { max: String(N), value: String(ganhas.blocos % N), 'aria-label': t('Blocos para a próxima carta', 'Blocks to the next letter') }), el('p', {}, blocosTxt + ' ' + regra), el('div', { class: 'botoes' }, minerar));
+}
+// quem deixa a página aberta minerando vê a contagem andar
+setInterval(() => { if (!document.hidden && !gratis && temSessao() && !$('cp-escrever').classList.contains('oculto')) verGratis(); }, 60_000);
 function previa() {
   const p = preco(), s = sobra(), papel = marcado('cp-papel'), letra = marcado('cp-letra'), soModelo = ehModelo(F.texto.value), tracos = prancheta.tracos();
-  $('cp-lacrar').textContent = resposta && p ? t('Enviar a resposta de graça', 'Send the reply for free') : p && gratis ? t('Lacrar de graça', 'Seal for free') : p ? t(`Lacrar e pagar ${inteiro(p)} GRAO`, `Seal and pay ${inteiro(p)} GRAO`) : t('Lacrar', 'Seal');
+  $('cp-lacrar').textContent = resposta && p ? t('Enviar a resposta de graça', 'Send the reply for free') : p && gratis ? t('Lacrar de graça', 'Seal for free') : p && usaGanha() ? t('Lacrar com a carta que ganhei minerando', 'Seal with the letter I earned by mining') : p ? t(`Lacrar e pagar ${inteiro(p)} GRAO`, `Seal and pay ${inteiro(p)} GRAO`) : t('Lacrar', 'Seal');
   const u = K.diaParaUnix(F.data.value), dias = u && Math.round((u - hojeUnix()) / 86400);
   $('cp-quando').textContent = !p ? (F.data.value ? t('Essa data não serve. Escolha de hoje até 5 anos.', 'That date does not work. Choose from today up to 5 years.') : t('Obrigatório. De hoje até 5 anos.', 'Required. From today up to 5 years.'))
     : dias ? t(`Abre em ${dataTxt(u)}, daqui a ${inteiro(dias)} ${dias === 1 ? 'dia' : 'dias'}.`, `Opens on ${dataTxt(u)}, ${inteiro(dias)} ${dias === 1 ? 'day' : 'days'} from now.`) : t('Abre hoje: quem receber o cartão já pode ler.', 'Opens today: whoever gets the card can read it right away.');
@@ -53,7 +80,8 @@ function previa() {
   $('cp-resposta').classList.toggle('oculto', !resposta);
   if (resposta) $('cp-resposta-txt').textContent = t(`Você está respondendo a ${resposta.para}. Esta resposta é grátis.`, `You are replying to ${resposta.para}. This reply is free.`);
   $('cp-gratis').classList.toggle('oculto', Boolean(resposta));
-  $('cp-gratis').textContent = gratis ? t('Sua carta grátis de hoje está disponível. As próximas são pagas com GRAO.', 'Your free letter for today is available. The next ones are paid with GRAO.') : t('A carta grátis de hoje já foi usada nesta conexão. Esta é paga com GRAO; amanhã tem outra grátis.', 'Today\'s free letter was already used on this connection. This one is paid with GRAO; there is another free one tomorrow.');
+  $('cp-ganhar').classList.toggle('oculto', gratis || Boolean(resposta));
+  $('cp-gratis').textContent = usaGanha() ? '' : gratis ? t('Sua carta grátis de hoje está disponível. As próximas você ganha minerando ou paga com GRAO.', 'Your free letter for today is available. You earn the next ones by mining, or pay with GRAO.') : t('A carta grátis de hoje já foi usada nesta conexão. Esta é paga com GRAO; amanhã tem outra grátis.', 'Today\'s free letter was already used on this connection. This one is paid with GRAO; there is another free one tomorrow.');
   $('cp-lacrar').disabled = !p || s < 0 || !F.para.value.trim() || !F.texto.value.trim() || soModelo;
   $('cp-sobra').textContent = s < 0 ? t('A carta passou do tamanho.', 'The letter is too long.') : soModelo ? t('Complete a carta com as suas palavras para poder lacrar.', 'Complete the letter in your own words before sealing it.') : s < 1500 ? t(`Cabem mais ${inteiro(s)} letras.`, `${inteiro(s)} letters left.`) : '';
   $('cp-folha').className = classeDaFolha(papel, letra);
@@ -94,12 +122,12 @@ $('cp-form').addEventListener('submit', async (ev) => {
     // sem lugar para guardar o cartão, a chave se perderia: melhor parar antes de criar a carta
     if (!gravar(GUARDADOS, lerLista())) throw new Error(t('este navegador não deixa guardar o cartão (janela anônima?). Nada foi pago.', 'this browser does not allow storing the card (private window?). Nothing was paid.'));
     const chave = K.novaChave(), de = F.de.value.trim(), para = F.para.value.trim();
-    const r = await chamar('/api/capsula', { capa: await K.fechar(chave, 'capa', { para, de }), corpo: await K.fechar(chave, 'corpo', { texto: F.texto.value.trim(), papel: marcado('cp-papel'), letra: marcado('cp-letra'), ...(prancheta.tracos().length ? { desenho: D.guardar(prancheta.tracos()) } : {}) }), data: F.data.value, cor: cor(), ...(resposta ? { resposta: resposta.id } : { gratis }) });
+    const r = await chamar('/api/capsula', { capa: await K.fechar(chave, 'capa', { para, de }), corpo: await K.fechar(chave, 'corpo', { texto: F.texto.value.trim(), papel: marcado('cp-papel'), letra: marcado('cp-letra'), ...(prancheta.tracos().length ? { desenho: D.guardar(prancheta.tracos()) } : {}) }), data: F.data.value, cor: cor(), ...(resposta ? { resposta: resposta.id } : usaGanha() ? { ganha: true } : { gratis }) });
     // o cartão é guardado antes de pagar: assim ninguém paga por uma carta cuja chave se perdeu
     if (!gravar(GUARDADOS, [{ id: r.id, chave, para, abreEm: r.abreEm }, ...lerLista()].slice(0, 200))) throw new Error(t('este navegador não deixa guardar o cartão (janela anônima?). Nada foi pago.', 'this browser does not allow storing the card (private window?). Nothing was paid.'));
     F.texto.value = F.para.value = F.data.value = ''; resposta = null; prancheta.por([]); verPrancheta(false); gravar(RASCUNHO, null); st('');
     location.hash = `${r.id}.${chave}`;
-  } catch (e) { if (e.status === 409) { resposta = null; await verGratis(); } else previa(); st(e.message, true); }
+  } catch (e) { if (e.status === 409 || e.status === 401) { resposta = null; await verGratis(); } else previa(); st(e.message, true); }
 });
 
 function desenharGuardados() {

@@ -38,6 +38,11 @@ db.prepare('INSERT INTO fazendas (conta, criada_em, ativa_em, colheitas, descobe
 const s = R.semanaDe(t);
 for (const [i, k] of [[1, 0], [2, 0]]) db.prepare('INSERT INTO fazenda_metas (semana, meta, batida) VALUES (?, 60, 1)').run(s - i - k);
 db.prepare('INSERT INTO fazenda_semana (semana, conta, sacas) VALUES (?, ?, 36)').run(s, min(V));
+{ // carteira do site que minerou 25 blocos hoje: duas cartas ganhas minerando
+  const M = privateKeyToAccount('0x' + '79'.repeat(32)), i0 = Number(process.env.INICIO), agoraMin = Math.floor((t - i0) / 60) - 27;
+  db.prepare('INSERT INTO contas (conta, total, blocos, primeiro_bloco, ultimo_bloco) VALUES (?, ?, 25, 4, 28)').run(min(M), '1000000000000000000000');
+  for (let n = 4; n < 29; n++) { db.prepare('INSERT INTO blocos (numero, minuto, recompensa, peso_total, mineradores, fechado_em) VALUES (?, ?, 1, 1, 1, ?)').run(n, agoraMin + n - 4, i0 + (agoraMin + n - 4) * 60); db.prepare('INSERT INTO trab (bloco, cid, peso) VALUES (?, ?, 1)').run(n, idDe(min(M))); }
+}
 if (RPC) { // GRAO de teste para A e B
   const abi = parseAbi(['function publicar(uint64,uint256,bytes32,bytes32,bytes)', 'function sacar(address,uint256,bytes32[])']);
   const leitor = createPublicClient({ chain, transport: http(RPC), pollingInterval: 300 }), cart = (a) => createWalletClient({ chain, transport: http(RPC), account: a });

@@ -313,6 +313,26 @@ caso('até 1 ano: 6.000 GRAO', velha.preco === 6000);
 queimar(pagaTarde.ref, 6000); andar(8 * 86400);
 await req('/api/capsula', { ...cap, data: dia(30) });
 caso('sem pagamento some em 7 dias; paga e não consultada fica', (await req('/api/capsula/' + velha.id)).s === 404 && (await req('/api/capsula/' + pagaTarde.id)).situacao === 'lacrada');
+{ // cartas ganhas minerando
+  const { idDe } = await import('../servidor/src/db.js'), inicio = Number(process.env.INICIO), m0 = Math.ceil((Math.floor((agora() - 3 * 3600) / 86400) * 86400 + 3 * 3600 - inicio) / 60);
+  let num = db.prepare('SELECT MAX(numero) n FROM blocos').get().n, min = m0 - 5;
+  const minerar = (x, n) => { for (let i = 0; i < n; i++) { db.prepare('INSERT INTO blocos (numero, minuto, recompensa, peso_total, mineradores, fechado_em) VALUES (?, ?, 1, 1, 1, ?)').run(++num, min, inicio + min * 60); db.prepare('INSERT INTO trab (bloco, cid, peso) VALUES (?, ?, 1)').run(num, idDe(x.address.toLowerCase())); min++; } };
+  const W = privateKeyToAccount('0x' + '11'.repeat(32)), D = privateKeyToAccount('0x' + '44'.repeat(32)), E = privateKeyToAccount('0x' + '55'.repeat(32)), ver = async (cod) => (await req('/api/capsula', null, cod)).minerando;
+  const w = await entrar(W), carta1 = { ...cap, data: dia(30), ganha: true };
+  caso('minerando: sem entrar não vale', (await req('/api/capsula', carta1)).s === 401 && (await req('/api/capsula')).minerando === null);
+  minerar(W, 14); // 5 de ontem e 9 de hoje
+  caso('minerando: só contam os blocos de hoje; com 9, ainda não', (await ver(w)).blocos === 9 && (await ver(w)).tem === 0 && (await req('/api/capsula', carta1, w)).s === 409);
+  minerar(W, 1); const junto = await Promise.all(Array.from({ length: 5 }, () => req('/api/capsula', carta1, w)));
+  caso('minerando: no décimo bloco ganha uma, na hora, e só uma', junto.filter((x) => x.s === 200 && x.preco === 0).length === 1 && junto.filter((x) => x.s === 409).length === 4, junto);
+  const feita = junto.find((x) => x.s === 200); caso('minerando: a carta nasce lacrada', (await req('/api/capsula/' + feita.id)).situacao === 'lacrada');
+  caso('minerando: data ruim não gasta', (minerar(W, 10), await req('/api/capsula', { ...carta1, data: dia(-1) }, w)).s === 400 && (await ver(w)).tem === 1);
+  minerar(W, 60); const mais = []; for (let i = 0; i < 4; i++) mais.push((await req('/api/capsula', carta1, w)).s);
+  caso('minerando: no máximo 3 por dia', mais.join() === '200,200,409,409' && (await ver(w)).usadas === 3, mais);
+  minerar(D, 10); const [d, e] = [await entrar(D), await entrar(E)];
+  const de = await Promise.all([req('/api/capsula', carta1, d), req('/api/capsula', carta1, e)]);
+  caso('minerando: a carteira de destino usa as mesmas cartas, sem dobrar', de.filter((x) => x.s === 200).length === 1, de);
+  andar(86400); caso('minerando: no dia seguinte recomeça do zero', (await ver(w)).blocos === 0 && (await ver(w)).usadas === 0 && (await ver(w)).tem === 0);
+}
 const cheio = []; for (let i = 0; i < 11; i++) cheio.push((await req('/api/capsula', { ...cap, data: dia(30) })).s);
 caso('limite de 10 sem pagar por conexão', cheio.at(-1) === 429 && cheio[0] === 200, cheio);
 const men = db.prepare('SELECT COUNT(*) n FROM mensagens').get().n;
