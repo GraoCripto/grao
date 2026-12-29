@@ -95,14 +95,16 @@ scripts: pagina-transparencia
     <div class="rotulo" style="margin-top:14px">The reward goes down slowly</div>
     <ul class="t-linhas" id="n-proximas"></ul>
   </section>
-  <section class="cartao" aria-label="Payments with GRAO">
-    <h3 class="t-cartao-titulo">Payments with GRAO</h3>
+  <section class="cartao" aria-label="Payments and withdrawals">
+    <h3 class="t-cartao-titulo">Payments and withdrawals</h3>
     <ul class="t-linhas">
       <li><span>Burned in payments</span><strong id="n-queimado">—</strong></li>
       <li><span>Recycled to miners</span><strong id="n-reciclado">—</strong></li>
-      <li><span>Contract balance <small class="suave">(waiting for withdrawals)</small></span><strong id="n-caixa">—</strong></li>
+      <li><span>Recycled, not yet used in withdrawals</span><strong id="n-caixa">—</strong></li>
+      <li><span>Mined, not withdrawn yet <small class="suave">(including what awaits registration)</small></span><strong id="n-falta">—</strong></li>
     </ul>
-    <p class="rotulo t-nota" id="n-caixa-info">Whoever receives a payment through the <em>pay</em> function can burn a part and give another part back to the miners. Amounts in GRAO.</p>
+    <p class="rotulo t-nota" id="n-caixa-info">Whoever receives a payment through the <em>pay</em> function can burn a part and give another part back to the miners: that is the recycled GRAO, used first in withdrawals. All other mined GRAO is only created in the contract when its owner withdraws. Amounts in GRAO.</p>
+    <p class="rotulo t-nota oculto" id="n-direto"></p>
   </section>
 </div>
 

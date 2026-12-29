@@ -46,10 +46,12 @@ async function atualizar() {
       barra('n-barra-circulacao', n.rede.emCirculacao);
       $('n-circulacao').textContent = formatarGrao(n.rede.emCirculacao, 0);
       $('n-reciclado').textContent = formatarGrao(n.rede.reciclado, 2);
-      $('n-caixa').textContent = formatarGrao(n.rede.caixa, 2);
-      if (BigInt(n.rede.recebidoPorTransferenciaDireta) > 0n) {
-        $('n-caixa-info').textContent = t(`A caixa inclui ${formatarGrao(n.rede.recebidoPorTransferenciaDireta, 2)} GRAO mandados direto ao contrato (fora de pagar): ficam parados e, na prática, nunca serão emitidos`, `The balance includes ${formatarGrao(n.rede.recebidoPorTransferenciaDireta, 2)} GRAO sent straight to the contract (outside pay): they stay locked and, in practice, will never be issued`);
-      }
+      // mandado direto ao contrato (fora de pagar) não é reciclado: sai da linha e ganha um aviso próprio
+      const direto = BigInt(n.rede.recebidoPorTransferenciaDireta);
+      $('n-caixa').textContent = formatarGrao(BigInt(n.rede.caixa) - direto, 2);
+      $('n-falta').textContent = formatarGrao(totalDividido - BigInt(n.rede.sacado), 0);
+      $('n-direto').classList.toggle('oculto', direto === 0n);
+      if (direto > 0n) $('n-direto').textContent = t(`O contrato guarda também ${formatarGrao(direto, 2)} GRAO mandados direto para ele (fora de pagar): ficam parados e, na prática, nunca serão emitidos.`, `The contract also holds ${formatarGrao(direto, 2)} GRAO sent straight to it (outside pay): they stay locked and, in practice, will never be issued.`);
     }
   }
 

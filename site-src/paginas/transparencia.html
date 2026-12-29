@@ -95,14 +95,16 @@ scripts: pagina-transparencia
     <div class="rotulo" style="margin-top:14px">A recompensa vai caindo devagar</div>
     <ul class="t-linhas" id="n-proximas"></ul>
   </section>
-  <section class="cartao" aria-label="Pagamentos com GRAO">
-    <h3 class="t-cartao-titulo">Pagamentos com GRAO</h3>
+  <section class="cartao" aria-label="Pagamentos e saques">
+    <h3 class="t-cartao-titulo">Pagamentos e saques</h3>
     <ul class="t-linhas">
       <li><span>Queimado em pagamentos</span><strong id="n-queimado">—</strong></li>
       <li><span>Reciclado para os mineradores</span><strong id="n-reciclado">—</strong></li>
-      <li><span>Caixa do contrato <small class="suave">(esperando saques)</small></span><strong id="n-caixa">—</strong></li>
+      <li><span>Reciclado que ainda não saiu em saques</span><strong id="n-caixa">—</strong></li>
+      <li><span>Minerado e ainda não sacado <small class="suave">(com o que espera registro)</small></span><strong id="n-falta">—</strong></li>
     </ul>
-    <p class="rotulo t-nota" id="n-caixa-info">Quem recebe um pagamento pela função <em>pagar</em> pode queimar uma parte e devolver outra aos mineradores. Valores em GRAO.</p>
+    <p class="rotulo t-nota" id="n-caixa-info">Quem recebe um pagamento pela função <em>pagar</em> pode queimar uma parte e devolver outra aos mineradores: é o reciclado, usado primeiro nos saques. O resto do GRAO minerado só é criado no contrato quando o dono saca. Valores em GRAO.</p>
+    <p class="rotulo t-nota oculto" id="n-direto"></p>
   </section>
 </div>
 
