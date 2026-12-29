@@ -1151,3 +1151,14 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 @keyframes ab-sobe { to { transform: scaleY(-1); } }
 @keyframes ab-sai { to { transform: translateY(-150px); } }
 @media (prefers-reduced-motion: reduce) { .cp-aberta { animation: none; } }
+
+/* convite para a Fazenda e a Cápsula na página de minerar */
+.convites { margin-top: 14px; }
+.convites p { margin: 0 0 8px; color: var(--suave); font-size: .92rem; }
+.convites p strong { color: var(--texto); }
+.convites > div { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.convites a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); color: var(--texto); text-decoration: none; transition: border-color .15s ease; }
+.convites a:hover, .convites a:focus-visible { border-color: var(--ouro); }
+.cvt-fig { flex: none; width: 48px; height: 48px; }
+.convites strong { display: block; line-height: 1.25; }
+.convites small { display: block; margin-top: 3px; color: var(--suave); font-size: .9rem; line-height: 1.35; }
