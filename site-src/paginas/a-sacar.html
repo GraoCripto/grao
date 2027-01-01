@@ -1,0 +1,48 @@
+titulo: Saldos a sacar — GRAO
+descricao: Quanto GRAO cada carteira já minerou e ainda não sacou, e quanto já pode ser sacado.
+scripts: pagina-a-sacar
+---
+<span class="sobretitulo">Transparência</span>
+<h1>Saldos a sacar</h1>
+<p class="lead">Todo o GRAO que já foi minerado e ainda não foi sacado, carteira por carteira, do maior para o menor.</p>
+
+<section class="estat-grade as-resumo" aria-label="Resumo dos saldos a sacar">
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></div><div class="estat-valor" id="s-total">—</div><div class="estat-rotulo">GRAO a sacar</div><div class="estat-extra" id="s-total-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="estat-valor" id="s-pronto">—</div><div class="estat-rotulo">Pronto para sacar</div><div class="estat-extra" id="s-pronto-extra">já está no registro em vigor</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="estat-valor" id="s-esperando">—</div><div class="estat-rotulo">Esperando registro</div><div class="estat-extra" id="s-esperando-extra">fica pronto nos próximos registros</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg></div><div class="estat-valor" id="s-carteiras">—</div><div class="estat-rotulo">Carteiras com saldo</div><div class="estat-extra" id="s-carteiras-extra"></div></div>
+</section>
+<p class="dica" id="s-erro" hidden>Não deu para carregar os saldos agora. Tentando de novo…</p>
+
+<h2>Todas as carteiras</h2>
+<div class="rk-ferramentas">
+  <div class="segmentos" id="s-filtro" role="group" aria-label="Mostrar">
+    <button type="button" data-f="todos" aria-pressed="true">Todas</button>
+    <button type="button" data-f="agora" aria-pressed="false">Minerando agora</button>
+    <button type="button" data-f="parados" aria-pressed="false">Paradas há 7 dias</button>
+  </div>
+  <input type="search" id="s-busca" placeholder="Buscar endereço ou apelido" autocomplete="off" spellcheck="false" aria-label="Buscar carteira">
+  <span class="suave rk-contagem" id="s-contagem"></span>
+</div>
+<div class="cartao rk-tabela-cartao"><div class="tabela-rola"><table class="rk-tabela as-tabela">
+  <thead><tr><th>#</th><th>Carteira</th><th>Agora</th><th class="dir rk-menos">Já sacou</th><th class="dir rk-menos">Esperando registro</th><th class="dir">Pronto para sacar</th><th class="dir">Total a sacar</th></tr></thead>
+  <tbody id="s-lista"><tr><td colspan="7" class="suave">Carregando…</td></tr></tbody>
+</table></div></div>
+<div class="paginacao" id="s-paginacao" hidden>
+  <button type="button" class="botao secundario" id="s-anterior">← Anterior</button>
+  <span class="suave" id="s-pagina" aria-live="polite"></span>
+  <button type="button" class="botao secundario" id="s-proxima">Próxima →</button>
+</div>
+
+<div class="rk-notas">
+  <div>
+    <h3>Como ler</h3>
+    <p class="suave"><strong>Pronto para sacar</strong> já está no registro em vigor no contrato: o dono pode sacar quando quiser. <strong>Esperando registro</strong> foi minerado há pouco e ainda vai entrar em vigor.</p>
+    <p class="suave">Quem minera com uma identidade ligada a outra carteira aparece aqui pela carteira que recebe. Clique numa carteira para ver as movimentações dela no <a href="/livro">Livro</a>.</p>
+  </div>
+  <div>
+    <h3>Quem pode sacar</h3>
+    <p class="suave">Só o dono da carteira recebe o GRAO dela. O saldo não vence e fica guardado até ele sacar.</p>
+    <p class="suave">Tem saldo? Saque em <a href="/carteira">Minha carteira</a>. Os saques já feitos estão em <a href="/saques">Saques</a>.</p>
+  </div>
+</div>

@@ -1,0 +1,48 @@
+titulo: Balances to withdraw — GRAO
+descricao: How much GRAO each wallet has mined and not withdrawn yet, and how much is ready to withdraw.
+scripts: pagina-a-sacar
+---
+<span class="sobretitulo">Transparency</span>
+<h1>Balances to withdraw</h1>
+<p class="lead">All GRAO already mined and not withdrawn yet, wallet by wallet, from largest to smallest.</p>
+
+<section class="estat-grade as-resumo" aria-label="Summary of balances to withdraw">
+  <div class="estat"><div class="estat-icone moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V5a2 2 0 0 1 2-2h10"/></svg></div><div class="estat-valor" id="s-total">—</div><div class="estat-rotulo">GRAO to withdraw</div><div class="estat-extra" id="s-total-extra"></div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="estat-valor" id="s-pronto">—</div><div class="estat-rotulo">Ready to withdraw</div><div class="estat-extra" id="s-pronto-extra">already in the registration in force</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="estat-valor" id="s-esperando">—</div><div class="estat-rotulo">Awaiting registration</div><div class="estat-extra" id="s-esperando-extra">ready after the next registrations</div></div>
+  <div class="estat"><div class="estat-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg></div><div class="estat-valor" id="s-carteiras">—</div><div class="estat-rotulo">Wallets with a balance</div><div class="estat-extra" id="s-carteiras-extra"></div></div>
+</section>
+<p class="dica" id="s-erro" hidden>Could not load the balances right now. Trying again…</p>
+
+<h2>All wallets</h2>
+<div class="rk-ferramentas">
+  <div class="segmentos" id="s-filtro" role="group" aria-label="Show">
+    <button type="button" data-f="todos" aria-pressed="true">All</button>
+    <button type="button" data-f="agora" aria-pressed="false">Mining now</button>
+    <button type="button" data-f="parados" aria-pressed="false">Idle for 7 days</button>
+  </div>
+  <input type="search" id="s-busca" placeholder="Search address or nickname" autocomplete="off" spellcheck="false" aria-label="Search wallet">
+  <span class="suave rk-contagem" id="s-contagem"></span>
+</div>
+<div class="cartao rk-tabela-cartao"><div class="tabela-rola"><table class="rk-tabela as-tabela">
+  <thead><tr><th>#</th><th>Wallet</th><th>Now</th><th class="dir rk-menos">Withdrawn</th><th class="dir rk-menos">Awaiting registration</th><th class="dir">Ready to withdraw</th><th class="dir">Total to withdraw</th></tr></thead>
+  <tbody id="s-lista"><tr><td colspan="7" class="suave">Loading…</td></tr></tbody>
+</table></div></div>
+<div class="paginacao" id="s-paginacao" hidden>
+  <button type="button" class="botao secundario" id="s-anterior">← Previous</button>
+  <span class="suave" id="s-pagina" aria-live="polite"></span>
+  <button type="button" class="botao secundario" id="s-proxima">Next →</button>
+</div>
+
+<div class="rk-notas">
+  <div>
+    <h3>How to read it</h3>
+    <p class="suave"><strong>Ready to withdraw</strong> is already in the registration in force in the contract: the owner can withdraw at any time. <strong>Awaiting registration</strong> was mined recently and is not in force yet.</p>
+    <p class="suave">Anyone mining with an identity linked to another wallet shows up here under the wallet that receives. Click a wallet to see its movements in the <a href="/en/livro">Ledger</a>.</p>
+  </div>
+  <div>
+    <h3>Who can withdraw</h3>
+    <p class="suave">Only the owner of a wallet receives its GRAO. The balance never expires and stays there until they withdraw.</p>
+    <p class="suave">Have a balance? Withdraw in <a href="/en/carteira">My wallet</a>. Past withdrawals are in <a href="/en/saques">Withdrawals</a>.</p>
+  </div>
+</div>

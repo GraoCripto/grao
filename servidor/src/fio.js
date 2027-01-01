@@ -153,6 +153,46 @@ const tarefas = {
     })();
   },
 
+  /** Quanto cada carteira ainda tem para sacar (página /a-sacar), do maior para o menor.
+   *  acumulado: tudo o que já foi minerado para ela, inclusive o que ainda não entrou em registro;
+   *  pronto: está no registro em vigor e ainda não saiu; esperando: o resto. */
+  aSacar() {
+    return db.transaction(() => {
+      const ultimo = Number(db.prepare("SELECT valor FROM estado WHERE chave = 'ultimo_bloco'").get()?.valor || 0);
+      const fechado = db.prepare('SELECT fechado_em FROM blocos WHERE numero = ?');
+      const carteiras = new Map();
+      const de = (d) => {
+        if (!carteiras.has(d)) carteiras.set(d, { acumulado: 0n, registrado: 0n, sacado: 0n, ultimoBloco: 0 });
+        return carteiras.get(d);
+      };
+      for (const d of db.prepare('SELECT destino, total FROM destinos').all()) de(d.destino).acumulado += BigInt(d.total);
+      for (const c of db.prepare('SELECT conta, total, reciclado, atribuido, destino, ultimo_bloco FROM contas').all()) {
+        const x = de(c.destino || c.conta);
+        x.acumulado += BigInt(c.total) + BigInt(c.reciclado) - BigInt(c.atribuido); // ainda fora de qualquer registro
+        x.ultimoBloco = Math.max(x.ultimoBloco, c.ultimo_bloco || 0);
+      }
+      const vigor = db.prepare('SELECT * FROM epocas WHERE valeu = 1 ORDER BY numero DESC LIMIT 1').get();
+      for (const [d, t] of (vigor && folhasDe(vigor)) || []) de(d).registrado = BigInt(t);
+      // o evento traz o total já sacado pela conta: vale o maior
+      for (const s of db.prepare('SELECT conta, total FROM saques').all()) { const x = de(s.conta), t = BigInt(s.total); if (t > x.sacado) x.sacado = t; }
+      let total = 0n, pronto = 0n;
+      const lista = [];
+      for (const [conta, x] of carteiras) {
+        const falta = x.acumulado - x.sacado;
+        if (falta <= 0n) continue;
+        let p = x.registrado - x.sacado;
+        p = p < 0n ? 0n : p > falta ? falta : p;
+        total += falta; pronto += p;
+        lista.push({ conta, falta, pronto: p, sacado: x.sacado, online: x.ultimoBloco > 0 && x.ultimoBloco >= ultimo - 2, ultimaVez: fechado.get(x.ultimoBloco)?.fechado_em ?? null });
+      }
+      lista.sort((a, b) => (b.falta > a.falta ? 1 : b.falta < a.falta ? -1 : 0));
+      return {
+        total: total.toString(), pronto: pronto.toString(), esperando: (total - pronto).toString(), carteiras: lista.length,
+        lista: lista.slice(0, 5000).map((l) => ({ ...l, falta: l.falta.toString(), pronto: l.pronto.toString(), esperando: (l.falta - l.pronto).toString(), sacado: l.sacado.toString() })),
+      };
+    })();
+  },
+
   mineradores24h({ desde }) {
     return db.prepare('SELECT COUNT(DISTINCT cid) AS n FROM trab WHERE bloco > ?').get(desde).n;
   },

@@ -272,6 +272,19 @@ async function ranking(limite = 50) {
   return lista.slice(0, limite).map((r) => ({ ...r, dias: hist.dias.get(r.conta) || 0 }));
 }
 
+// saldos a sacar: muda quando fecha um bloco, quando um registro passa a valer ou quando alguém saca
+const qQuantosSaques = db.prepare('SELECT COUNT(*) AS n FROM saques');
+let cacheASacar = { chave: '', promessa: null };
+function aSacar() {
+  const chave = `${lerEstado('ultimo_bloco', '0')}|${lerEstado('reciclado_distribuido', '0')}|${ultimaEpoca()?.numero || 0}|${qQuantosSaques.get().n}`;
+  if (cacheASacar.chave !== chave) {
+    const novo = { chave, promessa: pesado('leitura', 'aSacar', {}) };
+    cacheASacar = novo;
+    novo.promessa.catch(() => { if (cacheASacar === novo) cacheASacar = { chave: '', promessa: null }; });
+  }
+  return cacheASacar.promessa;
+}
+
 /** Ganhos da conta na última hora e nas últimas 24 horas (pelo minuto de cada bloco). */
 function resumo(c) {
   const agora = minutoAtual();
@@ -511,6 +524,7 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/ranking') return responder(res, 200, await ranking(Math.min(5000, Math.max(1, Number(url.searchParams.get('limite')) || 50))));
+    if (req.method === 'GET' && p === '/api/a-sacar') return responder(res, 200, await aSacar());
     if (req.method === 'GET' && p === '/api/mensagens') {
       const pag = url.searchParams.get('pagador');
       return responder(res, 200, resumoMensagens(Number(url.searchParams.get('limite')) || 50, pag && isAddress(pag) ? pag.toLowerCase() : null));

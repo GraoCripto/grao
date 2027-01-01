@@ -1162,3 +1162,18 @@ body:has(.gm-barra) { padding-bottom: 72px; }
 .cvt-fig { flex: none; width: 48px; height: 48px; }
 .convites strong { display: block; line-height: 1.25; }
 .convites small { display: block; margin-top: 3px; color: var(--suave); font-size: .9rem; line-height: 1.35; }
+
+/* saldos a sacar (/a-sacar): tabela do ranking; no celular mostra o "pronto" embaixo do total */
+.t-ver { white-space: nowrap; font-size: .9rem; }
+.as-tabela td { font-variant-numeric: tabular-nums; }
+.as-tabela .as-pronto { white-space: nowrap; }
+.as-rotulo { display: none; }
+.as-tabela .rk-nome .mono { white-space: nowrap; }
+.as-tabela th { white-space: normal; }
+@media (max-width: 640px) {
+  .rk-tabela.as-tabela td.as-pronto { display: block; grid-area: parte; text-align: right; font-size: .85rem; color: var(--suave); }
+  .as-resumo { grid-template-columns: 1fr 1fr; }
+  .as-resumo .estat { padding: 14px; }
+  .as-resumo .estat-valor { font-size: 1.3rem; }
+  .as-rotulo { display: inline; }
+}
