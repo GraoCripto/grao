@@ -1,0 +1,42 @@
+{
+ "formato": "grao-registro-v2",
+ "explicacao": "Lista de quem tem direito a sacar quanto GRAO (em unidades de 10^-18), acumulado desde o início. A raiz de Merkle destes saldos (StandardMerkleTree, folhas [address, uint256]) é a gravada no contrato.",
+ "chainId": 8453,
+ "contrato": "0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade",
+ "registro": 1,
+ "blocos": 1,
+ "distribuido": "6593853699200000000000",
+ "raiz": "0x261366059699b2955448b7fb102edcf56b515991d64d6af7a28e42d6c66917a4",
+ "hashBloco": "0x9f2f770e73f7142e1963c039f29ed0cff06133a6440755290a9d02bac99a8b63",
+ "tx": "0x15ef4aa5d497a56101278cf9194eff010c79b4d9e5fd528e6da6f1dc575ebd53",
+ "criadoEm": 1796553689,
+ "validaEm": 1796583685,
+ "saldos": [
+  [
+   "0x9593638af316a341e781c288c1edd9871d91c00a",
+   "6593853699200000000000"
+  ]
+ ],
+ "diario": [
+  {
+   "t": "inicio",
+   "registro": 0,
+   "blocosPublicados": 0,
+   "recicladoDistribuido": "0",
+   "contas": [],
+   "destinos": [],
+   "mudancas": []
+  },
+  {
+   "t": "atribuicao",
+   "ate": 1,
+   "linhas": [
+    [
+     "0x9593638af316a341e781c288c1edd9871d91c00a",
+     "0x9593638af316a341e781c288c1edd9871d91c00a",
+     "6593853699200000000000"
+    ]
+   ]
+  }
+ ]
+}

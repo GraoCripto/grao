@@ -1,0 +1,126 @@
+{
+ "formato": "grao-registro-v2",
+ "explicacao": "Lista de quem tem direito a sacar quanto GRAO (em unidades de 10^-18), acumulado desde o início. A raiz de Merkle destes saldos (StandardMerkleTree, folhas [address, uint256]) é a gravada no contrato.",
+ "chainId": 8453,
+ "contrato": "0x6c926f07d7f058ba22cc2b2b5ba8632f4b698ade",
+ "registro": 4,
+ "blocos": 521,
+ "distribuido": "3434814077279359999999467",
+ "raiz": "0x6a4908bb8d460c6abf621fb4d16d348f9b423b179888b4d6e3de67d301bb0087",
+ "hashBloco": "0xc175935e59a3a56660e9ae359874850518305f9394019ad6a98ff338a8b528fe",
+ "tx": "0xa35fe772c33a9838a17300ab05c0b84ed6dda6316598be2a8f676427f86a5612",
+ "criadoEm": 1796612437,
+ "validaEm": 1796642433,
+ "saldos": [
+  [
+   "0x114c824ea4d731bc0aeb91a995ba8c472fdd2851",
+   "3967250108317271489873"
+  ],
+  [
+   "0x14909f6dc06ffe3f6f595f5970ae2a238d309cae",
+   "52713176969739772015"
+  ],
+  [
+   "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+   "1258323068291690061467104"
+  ],
+  [
+   "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+   "25593580851593837419772"
+  ],
+  [
+   "0x7025b300ceb16801b9708873f91bb85b9d38937f",
+   "1059323121576982152912"
+  ],
+  [
+   "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+   "219617057641727454783221"
+  ],
+  [
+   "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+   "1159326087137354209920266"
+  ],
+  [
+   "0x9593638af316a341e781c288c1edd9871d91c00a",
+   "593430309887360000000000"
+  ],
+  [
+   "0xe87b833d328376ee8353a08b4968148e147bebdf",
+   "16182097261837278595908"
+  ],
+  [
+   "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+   "2157382885658359786423"
+  ],
+  [
+   "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+   "155105206915274804611973"
+  ]
+ ],
+ "diario": [
+  {
+   "t": "vinculo",
+   "conta": "0x047f83ea19ca74fe3701a9e06380f990cafe897a",
+   "destino": "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+   "ordem": 1,
+   "mensagem": "Grão: enviar o GRAO minerado por 0x047f83ea19ca74fe3701a9e06380f990cafe897a para 0x49812678a9df59a4e2cb4ac150d0590aff92488d (vínculo nº 1)",
+   "assinatura": "0xa054332864125e34c6665fe9fac8ceea3530a8d1a0a71d75d9b29dbcd3a5193c7e0adaacd95b7a580161e02967b6dfadd3d8365a4766cfe1cee4a068aca8813f1b"
+  },
+  {
+   "t": "atribuicao",
+   "ate": 521,
+   "linhas": [
+    [
+     "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+     "0x3ffb2afd1182bf0f6549f4613b64dc01ef43dd0d",
+     "369833899124846823591482"
+    ],
+    [
+     "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+     "0x8ac089d98cc7f798588b30b95c55777a04a8eea0",
+     "433059872142356620275288"
+    ],
+    [
+     "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+     "0xf3aff6e8ee31019ed38cd423206d7460b545969d",
+     "119002668935832903622653"
+    ],
+    [
+     "0x14909f6dc06ffe3f6f595f5970ae2a238d309cae",
+     "0x14909f6dc06ffe3f6f595f5970ae2a238d309cae",
+     "52713176969739772015"
+    ],
+    [
+     "0x047f83ea19ca74fe3701a9e06380f990cafe897a",
+     "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+     "946864010988151371332"
+    ],
+    [
+     "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+     "0x49812678a9df59a4e2cb4ac150d0590aff92488d",
+     "24646716840605686048440"
+    ],
+    [
+     "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+     "0xf2cfc2d1ac66fdbd6f48b943558d5f8736ea0979",
+     "2157382885658359786423"
+    ],
+    [
+     "0xe87b833d328376ee8353a08b4968148e147bebdf",
+     "0xe87b833d328376ee8353a08b4968148e147bebdf",
+     "16182097261837278595908"
+    ],
+    [
+     "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+     "0x7539d01141cc1f9b76c4fc198f3f7272b4844b1d",
+     "219617057641727454783221"
+    ],
+    [
+     "0x7025b300ceb16801b9708873f91bb85b9d38937f",
+     "0x7025b300ceb16801b9708873f91bb85b9d38937f",
+     "1059323121576982152912"
+    ]
+   ]
+  }
+ ]
+}
